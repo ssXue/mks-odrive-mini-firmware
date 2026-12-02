@@ -23,6 +23,8 @@ __attribute__((section(".ccmram")))
 uint8_t ucHeap[configTOTAL_HEAP_SIZE];
 
 uint32_t _reboot_cookie __attribute__ ((section (".noinit")));
+static volatile uint32_t pending_reset_reason __attribute__((section(".noinit")));
+static constexpr uint32_t reset_reason_signature = 0x4d4b5300; // "MKS" and one reason byte
 extern char _estack; // provided by the linker script
 
 
@@ -156,6 +158,11 @@ static bool config_apply_all() {
     return success;
 }
 
+[[noreturn]] void ODrive::reset_with_reason(ResetReason reason) {
+    pending_reset_reason = reset_reason_signature | static_cast<uint8_t>(reason);
+    NVIC_SystemReset();
+}
+
 bool ODrive::save_configuration(void) {
     bool success;
 
@@ -177,7 +184,7 @@ bool ODrive::save_configuration(void) {
         // because the CPU gets halted during a flash erase. Missing events
         // (encoder updates, step/dir steps) is not good so to be sure we just
         // reboot.
-        NVIC_SystemReset();
+        reset_with_reason(success ? ResetReason::save : ResetReason::save_failed);
     }
 
     return success;
@@ -191,14 +198,14 @@ void ODrive::erase_configuration(void) {
     // be to reset the values in RAM to default. However right now that's not
     // practical because several startup actions depend on the config. The
     // other problem is that the stack overflows if we reset to default here.
-    NVIC_SystemReset();
+    reset_with_reason(ResetReason::erase);
 }
 
 void ODrive::enter_dfu_mode() {
     if ((hw_version_major_ == 3) && (hw_version_minor_ >= 5)) {
         __asm volatile ("CPSID I\n\t":::"memory"); // disable interrupts
         _reboot_cookie = 0xDEADBEEF;
-        NVIC_SystemReset();
+        reset_with_reason(ResetReason::dfu);
     } else {
         /*
         * DFU mode is only allowed on board version >= 3.5 because it can burn
@@ -312,11 +319,11 @@ void ODrive::do_fast_checks() {
  */
 void ODrive::disarm_with_error(Error error) {
     CRITICAL_SECTION() {
+        error_ |= error; // The disarm snapshot must include the originating system fault.
         for (auto& axis: axes) {
             axis.motor_.disarm_with_error(Motor::ERROR_SYSTEM_LEVEL);
         }
         safety_critical_disarm_brake_resistor();
-        error_ |= error;
     }
 }
 
@@ -559,15 +566,10 @@ static void rtos_main(void*) {
     start_adc_pwm();
     start_analog_thread();
 
-    // Wait for up to 2s for motor to become ready to allow for error-free
-    // startup. This delay gives the current sensor calibration time to
-    // converge. If the DRV chip is unpowered, the motor will not become ready
-    // but we still enter idle state.
+    // Wait for current-sense calibration on the MINI's single power stage.
+    // An unpowered driver still times out into idle for diagnostics.
     for (size_t i = 0; i < 2000; ++i) {
-        bool motors_ready = std::all_of(axes.begin(), axes.end(), [](auto& axis) {
-            return axis.motor_.current_meas_.has_value();
-        });
-        if (motors_ready) {
+        if (axes[0].motor_.current_meas_.has_value()) {
             break;
         }
         osDelay(1);
@@ -642,6 +644,16 @@ extern "C" void early_start_checks(void) {
  * @brief Main entry point called from assembly startup code.
  */
 extern "C" int main(void) {
+    const uint32_t reset_flags = RCC->CSR & (RCC_CSR_BORRSTF | RCC_CSR_PINRSTF | RCC_CSR_PORRSTF
+            | RCC_CSR_SFTRSTF | RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF | RCC_CSR_LPWRRSTF);
+    odrv.system_stats_.reset_flags = reset_flags;
+    if ((reset_flags & RCC_CSR_SFTRSTF) && !(reset_flags & (RCC_CSR_PORRSTF | RCC_CSR_BORRSTF))
+            && (pending_reset_reason & 0xffffff00) == reset_reason_signature) {
+        odrv.system_stats_.software_reset_reason = static_cast<uint8_t>(pending_reset_reason);
+    }
+    pending_reset_reason = 0;
+    __HAL_RCC_CLEAR_RESET_FLAGS();
+
     // This procedure of building a USB serial number should be identical
     // to the way the STM's built-in USB bootloader does it. This means
     // that the device will have the same serial number in normal and DFU mode.
@@ -665,10 +677,17 @@ extern "C" int main(void) {
     // since the flash interface must be initialized and before board_init()
     // since board initialization can depend on the config.
     size_t config_size = 0;
+    uint16_t stored_config_version = 0;
     bool success = config_manager.start_load()
             && config_read_all()
-            && config_manager.finish_load(&config_size)
-            && config_apply_all();
+            && config_manager.finish_load(&config_size, &stored_config_version);
+    if (success && stored_config_version == legacy_config_version) {
+        // v1 stored padding in place of this flag. Preserve its CAN watchdog behavior.
+        for (auto& axis : axes) {
+            axis.config_.can.strict_watchdog = false;
+        }
+    }
+    success = success && config_apply_all();
     if (success) {
         odrv.user_config_loaded_ = config_size;
     } else {

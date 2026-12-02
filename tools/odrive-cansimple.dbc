@@ -1,4 +1,4 @@
-VERSION "0.5.6"
+VERSION "0.5.7"
 
 
 NS_ : 
@@ -131,6 +131,26 @@ BO_ 28 Axis0_Get_ADC_Voltage: 8 ODrive_Axis0
 BO_ 29 Axis0_Get_Controller_Error: 8 ODrive_Axis0
  SG_ Controller_Error : 0|32@1+ (1,0) [0|0] ""  Master
 
+BO_ 30 Axis0_Get_Fault_Snapshot: 8 ODrive_Axis0
+ SG_ Software_Reset_Reason m13 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Sensorless_Error m12 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ CAN_Control_Age m11 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Vbus_Voltage m10 : 32|32@1+ (1,0) [0|0] "V"  Master
+ SG_ System_Error m9 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Controller_Error m8 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Encoder_Error m7 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Motor_Error_High m6 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Motor_Error_Low m5 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Axis_Error m4 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Disarm_Time m3 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Axis_First_Ready m2 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Encoder_First_Sample m1 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Reset_Flags m0 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Disarm_Axis_State : 24|8@1+ (1,0) [0|0] ""  Master
+ SG_ Valid : 16|1@1+ (1,0) [0|0] ""  Master
+ SG_ Format_Version : 8|8@1+ (1,0) [0|0] ""  Master
+ SG_ Page M : 0|8@1+ (1,0) [0|0] ""  Master
+
 BO_ 33 Axis1_Heartbeat: 8 ODrive_Axis1
  SG_ Trajectory_Done_Flag : 63|1@1+ (1,0) [0|0] ""  Master
  SG_ Controller_Error_Flag : 56|1@1+ (1,0) [0|0] ""  Master
@@ -225,6 +245,26 @@ BO_ 60 Axis1_Get_ADC_Voltage: 8 ODrive_Axis1
 
 BO_ 61 Axis1_Get_Controller_Error: 8 ODrive_Axis1
  SG_ Controller_Error : 0|32@1+ (1,0) [0|0] ""  Master
+
+BO_ 62 Axis1_Get_Fault_Snapshot: 8 ODrive_Axis1
+ SG_ Software_Reset_Reason m13 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Sensorless_Error m12 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ CAN_Control_Age m11 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Vbus_Voltage m10 : 32|32@1+ (1,0) [0|0] "V"  Master
+ SG_ System_Error m9 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Controller_Error m8 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Encoder_Error m7 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Motor_Error_High m6 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Motor_Error_Low m5 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Axis_Error m4 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Disarm_Time m3 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Axis_First_Ready m2 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Encoder_First_Sample m1 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Reset_Flags m0 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Disarm_Axis_State : 24|8@1+ (1,0) [0|0] ""  Master
+ SG_ Valid : 16|1@1+ (1,0) [0|0] ""  Master
+ SG_ Format_Version : 8|8@1+ (1,0) [0|0] ""  Master
+ SG_ Page M : 0|8@1+ (1,0) [0|0] ""  Master
 
 BO_ 65 Axis2_Heartbeat: 8 ODrive_Axis2
  SG_ Trajectory_Done_Flag : 63|1@1+ (1,0) [0|0] ""  Master
@@ -321,6 +361,26 @@ BO_ 92 Axis2_Get_ADC_Voltage: 8 ODrive_Axis2
 BO_ 93 Axis2_Get_Controller_Error: 8 ODrive_Axis2
  SG_ Controller_Error : 0|32@1+ (1,0) [0|0] ""  Master
 
+BO_ 94 Axis2_Get_Fault_Snapshot: 8 ODrive_Axis2
+ SG_ Software_Reset_Reason m13 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Sensorless_Error m12 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ CAN_Control_Age m11 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Vbus_Voltage m10 : 32|32@1+ (1,0) [0|0] "V"  Master
+ SG_ System_Error m9 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Controller_Error m8 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Encoder_Error m7 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Motor_Error_High m6 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Motor_Error_Low m5 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Axis_Error m4 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Disarm_Time m3 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Axis_First_Ready m2 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Encoder_First_Sample m1 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Reset_Flags m0 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Disarm_Axis_State : 24|8@1+ (1,0) [0|0] ""  Master
+ SG_ Valid : 16|1@1+ (1,0) [0|0] ""  Master
+ SG_ Format_Version : 8|8@1+ (1,0) [0|0] ""  Master
+ SG_ Page M : 0|8@1+ (1,0) [0|0] ""  Master
+
 BO_ 97 Axis3_Heartbeat: 8 ODrive_Axis3
  SG_ Trajectory_Done_Flag : 63|1@1+ (1,0) [0|0] ""  Master
  SG_ Controller_Error_Flag : 56|1@1+ (1,0) [0|0] ""  Master
@@ -415,6 +475,26 @@ BO_ 124 Axis3_Get_ADC_Voltage: 8 ODrive_Axis3
 
 BO_ 125 Axis3_Get_Controller_Error: 8 ODrive_Axis3
  SG_ Controller_Error : 0|32@1+ (1,0) [0|0] ""  Master
+
+BO_ 126 Axis3_Get_Fault_Snapshot: 8 ODrive_Axis3
+ SG_ Software_Reset_Reason m13 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Sensorless_Error m12 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ CAN_Control_Age m11 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Vbus_Voltage m10 : 32|32@1+ (1,0) [0|0] "V"  Master
+ SG_ System_Error m9 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Controller_Error m8 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Encoder_Error m7 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Motor_Error_High m6 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Motor_Error_Low m5 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Axis_Error m4 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Disarm_Time m3 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Axis_First_Ready m2 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Encoder_First_Sample m1 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Reset_Flags m0 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Disarm_Axis_State : 24|8@1+ (1,0) [0|0] ""  Master
+ SG_ Valid : 16|1@1+ (1,0) [0|0] ""  Master
+ SG_ Format_Version : 8|8@1+ (1,0) [0|0] ""  Master
+ SG_ Page M : 0|8@1+ (1,0) [0|0] ""  Master
 
 BO_ 129 Axis4_Heartbeat: 8 ODrive_Axis4
  SG_ Trajectory_Done_Flag : 63|1@1+ (1,0) [0|0] ""  Master
@@ -511,6 +591,26 @@ BO_ 156 Axis4_Get_ADC_Voltage: 8 ODrive_Axis4
 BO_ 157 Axis4_Get_Controller_Error: 8 ODrive_Axis4
  SG_ Controller_Error : 0|32@1+ (1,0) [0|0] ""  Master
 
+BO_ 158 Axis4_Get_Fault_Snapshot: 8 ODrive_Axis4
+ SG_ Software_Reset_Reason m13 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Sensorless_Error m12 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ CAN_Control_Age m11 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Vbus_Voltage m10 : 32|32@1+ (1,0) [0|0] "V"  Master
+ SG_ System_Error m9 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Controller_Error m8 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Encoder_Error m7 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Motor_Error_High m6 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Motor_Error_Low m5 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Axis_Error m4 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Disarm_Time m3 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Axis_First_Ready m2 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Encoder_First_Sample m1 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Reset_Flags m0 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Disarm_Axis_State : 24|8@1+ (1,0) [0|0] ""  Master
+ SG_ Valid : 16|1@1+ (1,0) [0|0] ""  Master
+ SG_ Format_Version : 8|8@1+ (1,0) [0|0] ""  Master
+ SG_ Page M : 0|8@1+ (1,0) [0|0] ""  Master
+
 BO_ 161 Axis5_Heartbeat: 8 ODrive_Axis5
  SG_ Trajectory_Done_Flag : 63|1@1+ (1,0) [0|0] ""  Master
  SG_ Controller_Error_Flag : 56|1@1+ (1,0) [0|0] ""  Master
@@ -605,6 +705,26 @@ BO_ 188 Axis5_Get_ADC_Voltage: 8 ODrive_Axis5
 
 BO_ 189 Axis5_Get_Controller_Error: 8 ODrive_Axis5
  SG_ Controller_Error : 0|32@1+ (1,0) [0|0] ""  Master
+
+BO_ 190 Axis5_Get_Fault_Snapshot: 8 ODrive_Axis5
+ SG_ Software_Reset_Reason m13 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Sensorless_Error m12 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ CAN_Control_Age m11 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Vbus_Voltage m10 : 32|32@1+ (1,0) [0|0] "V"  Master
+ SG_ System_Error m9 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Controller_Error m8 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Encoder_Error m7 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Motor_Error_High m6 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Motor_Error_Low m5 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Axis_Error m4 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Disarm_Time m3 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Axis_First_Ready m2 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Encoder_First_Sample m1 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Reset_Flags m0 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Disarm_Axis_State : 24|8@1+ (1,0) [0|0] ""  Master
+ SG_ Valid : 16|1@1+ (1,0) [0|0] ""  Master
+ SG_ Format_Version : 8|8@1+ (1,0) [0|0] ""  Master
+ SG_ Page M : 0|8@1+ (1,0) [0|0] ""  Master
 
 BO_ 193 Axis6_Heartbeat: 8 ODrive_Axis6
  SG_ Trajectory_Done_Flag : 63|1@1+ (1,0) [0|0] ""  Master
@@ -701,6 +821,26 @@ BO_ 220 Axis6_Get_ADC_Voltage: 8 ODrive_Axis6
 BO_ 221 Axis6_Get_Controller_Error: 8 ODrive_Axis6
  SG_ Controller_Error : 0|32@1+ (1,0) [0|0] ""  Master
 
+BO_ 222 Axis6_Get_Fault_Snapshot: 8 ODrive_Axis6
+ SG_ Software_Reset_Reason m13 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Sensorless_Error m12 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ CAN_Control_Age m11 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Vbus_Voltage m10 : 32|32@1+ (1,0) [0|0] "V"  Master
+ SG_ System_Error m9 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Controller_Error m8 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Encoder_Error m7 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Motor_Error_High m6 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Motor_Error_Low m5 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Axis_Error m4 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Disarm_Time m3 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Axis_First_Ready m2 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Encoder_First_Sample m1 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Reset_Flags m0 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Disarm_Axis_State : 24|8@1+ (1,0) [0|0] ""  Master
+ SG_ Valid : 16|1@1+ (1,0) [0|0] ""  Master
+ SG_ Format_Version : 8|8@1+ (1,0) [0|0] ""  Master
+ SG_ Page M : 0|8@1+ (1,0) [0|0] ""  Master
+
 BO_ 225 Axis7_Heartbeat: 8 ODrive_Axis7
  SG_ Trajectory_Done_Flag : 63|1@1+ (1,0) [0|0] ""  Master
  SG_ Controller_Error_Flag : 56|1@1+ (1,0) [0|0] ""  Master
@@ -795,6 +935,26 @@ BO_ 252 Axis7_Get_ADC_Voltage: 8 ODrive_Axis7
 
 BO_ 253 Axis7_Get_Controller_Error: 8 ODrive_Axis7
  SG_ Controller_Error : 0|32@1+ (1,0) [0|0] ""  Master
+
+BO_ 254 Axis7_Get_Fault_Snapshot: 8 ODrive_Axis7
+ SG_ Software_Reset_Reason m13 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Sensorless_Error m12 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ CAN_Control_Age m11 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Vbus_Voltage m10 : 32|32@1+ (1,0) [0|0] "V"  Master
+ SG_ System_Error m9 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Controller_Error m8 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Encoder_Error m7 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Motor_Error_High m6 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Motor_Error_Low m5 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Axis_Error m4 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Disarm_Time m3 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Axis_First_Ready m2 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Encoder_First_Sample m1 : 32|32@1+ (1,0) [0|0] "ms"  Master
+ SG_ Reset_Flags m0 : 32|32@1+ (1,0) [0|0] ""  Master
+ SG_ Disarm_Axis_State : 24|8@1+ (1,0) [0|0] ""  Master
+ SG_ Valid : 16|1@1+ (1,0) [0|0] ""  Master
+ SG_ Format_Version : 8|8@1+ (1,0) [0|0] ""  Master
+ SG_ Page M : 0|8@1+ (1,0) [0|0] ""  Master
 
 
 
@@ -912,6 +1072,7 @@ SIG_VALTYPE_ 26 Pos_Gain : 1;
 SIG_VALTYPE_ 27 Vel_Gain : 1;
 SIG_VALTYPE_ 27 Vel_Integrator_Gain : 1;
 SIG_VALTYPE_ 28 ADC_Voltage : 1;
+SIG_VALTYPE_ 30 Vbus_Voltage : 1;
 SIG_VALTYPE_ 41 Pos_Estimate : 1;
 SIG_VALTYPE_ 41 Vel_Estimate : 1;
 SIG_VALTYPE_ 44 Input_Pos : 1;
@@ -934,6 +1095,7 @@ SIG_VALTYPE_ 58 Pos_Gain : 1;
 SIG_VALTYPE_ 59 Vel_Gain : 1;
 SIG_VALTYPE_ 59 Vel_Integrator_Gain : 1;
 SIG_VALTYPE_ 60 ADC_Voltage : 1;
+SIG_VALTYPE_ 62 Vbus_Voltage : 1;
 SIG_VALTYPE_ 73 Pos_Estimate : 1;
 SIG_VALTYPE_ 73 Vel_Estimate : 1;
 SIG_VALTYPE_ 76 Input_Pos : 1;
@@ -956,6 +1118,7 @@ SIG_VALTYPE_ 90 Pos_Gain : 1;
 SIG_VALTYPE_ 91 Vel_Gain : 1;
 SIG_VALTYPE_ 91 Vel_Integrator_Gain : 1;
 SIG_VALTYPE_ 92 ADC_Voltage : 1;
+SIG_VALTYPE_ 94 Vbus_Voltage : 1;
 SIG_VALTYPE_ 105 Pos_Estimate : 1;
 SIG_VALTYPE_ 105 Vel_Estimate : 1;
 SIG_VALTYPE_ 108 Input_Pos : 1;
@@ -978,6 +1141,7 @@ SIG_VALTYPE_ 122 Pos_Gain : 1;
 SIG_VALTYPE_ 123 Vel_Gain : 1;
 SIG_VALTYPE_ 123 Vel_Integrator_Gain : 1;
 SIG_VALTYPE_ 124 ADC_Voltage : 1;
+SIG_VALTYPE_ 126 Vbus_Voltage : 1;
 SIG_VALTYPE_ 137 Pos_Estimate : 1;
 SIG_VALTYPE_ 137 Vel_Estimate : 1;
 SIG_VALTYPE_ 140 Input_Pos : 1;
@@ -1000,6 +1164,7 @@ SIG_VALTYPE_ 154 Pos_Gain : 1;
 SIG_VALTYPE_ 155 Vel_Gain : 1;
 SIG_VALTYPE_ 155 Vel_Integrator_Gain : 1;
 SIG_VALTYPE_ 156 ADC_Voltage : 1;
+SIG_VALTYPE_ 158 Vbus_Voltage : 1;
 SIG_VALTYPE_ 169 Pos_Estimate : 1;
 SIG_VALTYPE_ 169 Vel_Estimate : 1;
 SIG_VALTYPE_ 172 Input_Pos : 1;
@@ -1022,6 +1187,7 @@ SIG_VALTYPE_ 186 Pos_Gain : 1;
 SIG_VALTYPE_ 187 Vel_Gain : 1;
 SIG_VALTYPE_ 187 Vel_Integrator_Gain : 1;
 SIG_VALTYPE_ 188 ADC_Voltage : 1;
+SIG_VALTYPE_ 190 Vbus_Voltage : 1;
 SIG_VALTYPE_ 201 Pos_Estimate : 1;
 SIG_VALTYPE_ 201 Vel_Estimate : 1;
 SIG_VALTYPE_ 204 Input_Pos : 1;
@@ -1044,6 +1210,7 @@ SIG_VALTYPE_ 218 Pos_Gain : 1;
 SIG_VALTYPE_ 219 Vel_Gain : 1;
 SIG_VALTYPE_ 219 Vel_Integrator_Gain : 1;
 SIG_VALTYPE_ 220 ADC_Voltage : 1;
+SIG_VALTYPE_ 222 Vbus_Voltage : 1;
 SIG_VALTYPE_ 233 Pos_Estimate : 1;
 SIG_VALTYPE_ 233 Vel_Estimate : 1;
 SIG_VALTYPE_ 236 Input_Pos : 1;
@@ -1066,5 +1233,6 @@ SIG_VALTYPE_ 250 Pos_Gain : 1;
 SIG_VALTYPE_ 251 Vel_Gain : 1;
 SIG_VALTYPE_ 251 Vel_Integrator_Gain : 1;
 SIG_VALTYPE_ 252 ADC_Voltage : 1;
+SIG_VALTYPE_ 254 Vbus_Voltage : 1;
 
 

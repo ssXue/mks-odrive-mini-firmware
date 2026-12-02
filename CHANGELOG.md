@@ -1,4 +1,12 @@
 
+## [MKS MINI 0.5.7] - 2026-12-02
+
+* Validate AMS SPI angle replies before using them for position or pre-calibrated readiness. Skip pipeline and error-register replies, count transfer, parity and sensor-flag errors, and use the existing communication fault threshold on sustained loss.
+* Start the MINI axis state machines as soon as the physical axis finishes current-sense calibration, subject to the existing startup timeout.
+* Add `axis.config.can.strict_watchdog`. Fresh configurations use strict feeding when the axis watchdog is enabled. Existing 0.5.6 flash configurations and full 0.5.6 JSON backups keep the legacy policy. Set the flag explicitly and save after updating the host to send periodic setpoints.
+* Expose reset source, first encoder sample, first power-axis readiness and the first fault that disarmed each motor this boot over Fibre and CANSimple command `0x1e`. See the [wire format](docs/can-protocol.rst#mini-057-watchdog-and-fault-snapshot).
+* Verify restored writable configuration against the same device after reboot. The firmware updater retains its JSON backup if verification fails. Export a JSON backup before downgrading since 0.5.6 cannot load the new flash record written by 0.5.7.
+
 ## [0.5.6] - Unreleased
 
 ### Fixed

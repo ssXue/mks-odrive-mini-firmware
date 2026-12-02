@@ -32,14 +32,23 @@ def _start_discovery(path):
     _domain_termination_token = fibre.Event()
 
     async def discovered_object(obj):
+        lost = obj._on_lost
+        if lost is None:
+            return
+
         def lost_object(_):
-            idx = [i for i, (o, _) in enumerate(_objects) if o == obj][0]
-            _objects.pop(idx)
+            with _discovery_signal:
+                _objects.remove((obj, serial_number))
 
-        _objects.append((obj, await get_serial_number_str(obj)))
-
-        obj._on_lost.add_done_callback(lost_object)
+        try:
+            serial_number = await get_serial_number_str(obj)
+        except fibre.ObjectLostError:
+            return
         with _discovery_signal:
+            if lost.done():
+                return
+            _objects.append((obj, serial_number))
+            lost.add_done_callback(lost_object)
             _discovery_signal.notify_all()
 
     def domain_thread():
@@ -51,10 +60,12 @@ def _start_discovery(path):
     threading.Thread(target=domain_thread, daemon=True).start()
 
 
-def find_any(path=default_search_path, serial_number=None, cancellation_token=None, timeout=None):
+def find_any(path=default_search_path, serial_number=None, cancellation_token=None, timeout=None,
+             exclude_device=None):
     """
     Blocks until the first matching ODrive object is connected and then returns
-    that object.
+    that object. Returns None on timeout or cancellation. When waiting for a
+    reboot, pass the previous connection as exclude_device.
 
     If find_any() is called multiple times, the same object may be returned (
     depending on the serial_number argument).
@@ -92,19 +103,17 @@ def find_any(path=default_search_path, serial_number=None, cancellation_token=No
 
         wait_start = time.monotonic()
         with _discovery_signal:
-            while True:
+            while not cancelled[0]:
                 # If the ODrive was already found, return it now
                 for (obj, s) in _objects:
-                    if (serial_number is None) or (serial_number == s):
+                    if obj is not exclude_device and (serial_number is None or serial_number == s):
                         return obj
                 
-                current_timeout = None if timeout is None else min(0, timeout - (time.monotonic() - wait_start))
-                _discovery_signal.wait(current_timeout)
-
-                # TODO: it would be more sensible to raise an exception here but
-                # DFU implementation assumes that None is returned on cancellation.
-                if cancelled[0]:
+                current_timeout = None if timeout is None else timeout - (time.monotonic() - wait_start)
+                if current_timeout is not None and current_timeout <= 0:
                     return None
+                _discovery_signal.wait(current_timeout)
+            return None
 
     finally:
         if cancellation_token:

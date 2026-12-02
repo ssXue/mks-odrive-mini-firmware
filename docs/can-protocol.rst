@@ -170,3 +170,51 @@ Although the address space 0x200 and 0x300 correspond to receive PDO base addres
 Be careful that you don't assign too many nodeIDs per PDO group.  Four CAN Simple nodes (32*4) is all of the available address space of a single PDO.  
 If the bus is strictly ODrive CAN Simple nodes, a simple sequential Node ID assignment will work fine.
 
+MINI 0.5.7 watchdog and fault snapshot
+--------------------------------------------------------------------------------
+
+With the axis watchdog enabled and ``strict_watchdog`` enabled in the axis CAN
+configuration, valid position, velocity and torque setpoints refresh the watchdog.
+Successfully entering closed-loop control also refreshes it. The position and
+velocity messages require eight data bytes. Torque and requested state accept four
+or eight. Setpoints with non-finite values and remote setpoints are ignored.
+Polling feedback alone allows the watchdog to expire. New configurations default
+to strict mode. A migrated 0.5.6 configuration uses the legacy feeding policy.
+
+To read one diagnostic page, send a **data** frame with DLC 1 containing its page
+number to ``(node_id << 5) | 0x1e``. The response on the same ID has DLC 8.
+Byte 0 echoes the page, byte 1 is the format version (1), byte 2 is the snapshot
+valid flag, and byte 3 is the axis state at disarm. Bytes 4 through 7 contain the
+little-endian 32-bit page value. Unknown pages and remote requests receive no response.
+
+====  ========================================================================================
+Page  Value
+====  ========================================================================================
+0     STM32 RCC_CSR hardware reset flags; bits 25 through 31 retain their MCU meanings
+1     First valid encoder sample, ms since boot
+2     First active power-axis state machine with valid current samples, ms since boot
+3     Time of the first fault disarm, ms since boot
+4     Axis error bits
+5     Motor error bits 0 through 31
+6     Motor error bits 32 through 63
+7     Encoder error bits
+8     Controller error bits
+9     System error bits
+10    DC bus voltage at disarm (IEEE 754 float32, volts)
+11    Age of the last accepted CAN setpoint at disarm, ms
+12    Sensorless estimator error bits
+13    Software reset caller (0 unknown, 1 API, 2 CAN, 3 save, 4 erase, 5 DFU, 6 failed save)
+====  ========================================================================================
+
+Pages 0, 1, 2 and 13 can be read before a fault. The time fields use
+``0xffffffff`` when the event has not occurred. Page 2 applies to axis0 on the
+MINI. Read pages 3 through 12 after byte 2 becomes 1. The first fault disarm
+remains latched through ``clear_errors()`` until reboot. An ordinary requested
+stop does not latch a snapshot. Time and elapsed milliseconds wrap at 32 bits.
+
+Fibre exposes the same values at ``odrv0.system_stats.reset_flags``,
+``odrv0.system_stats.software_reset_reason``, ``axis.encoder.first_valid_sample_ms``,
+``axis.first_ready_ms`` and ``axis.fault_snapshot``. AMS diagnostics are available at
+``axis.encoder.spi_transfer_error_count``, ``spi_parity_error_count`` and
+``spi_error_flag_count``.
+

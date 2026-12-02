@@ -37,6 +37,7 @@ class CANSimple {
         MSG_SET_VEL_GAINS,
         MSG_GET_ADC_VOLTAGE,
         MSG_GET_CONTROLLER_ERROR,
+        MSG_GET_FAULT_SNAPSHOT = 0x01e,
         MSG_CO_HEARTBEAT_CMD = 0x700,  // CANOpen NMT Heartbeat  SEND
     };
 
@@ -58,6 +59,7 @@ class CANSimple {
     bool get_motor_error_callback(const Axis& axis);
     bool get_encoder_error_callback(const Axis& axis);
     bool get_controller_error_callback(const Axis& axis);
+    void get_fault_snapshot(const Axis& axis, uint8_t page);
     bool get_sensorless_error_callback(const Axis& axis);
     bool get_encoder_estimates_callback(const Axis& axis);
     bool get_encoder_count_callback(const Axis& axis);

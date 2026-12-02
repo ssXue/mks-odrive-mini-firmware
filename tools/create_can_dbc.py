@@ -1,5 +1,15 @@
 from cantools.database import *
-from odrive.enums import *
+from pathlib import Path
+from runpy import run_path
+
+# Generating a DBC only requires the enum definitions, not the native USB driver.
+enum_types = run_path(str(Path(__file__).resolve().parent / 'odrive' / 'enums.py'))
+
+
+def enum_choices(enum_name):
+    # __members__ also includes the zero-valued NONE member of an IntFlag.
+    return {member.value: member.name for member in enum_types[enum_name].__members__.values()}
+
 
 msgList = []
 nodes = [can.Node('Master')]
@@ -12,8 +22,8 @@ for axisID in range(0, 8):
     # 0x00 - NMT Message (Reserved)
 
     # 0x001 - Heartbeat
-    axisError = can.Signal("Axis_Error", 0, 32, receivers=['Master'], choices={error.value: error.name for error in AxisError})
-    axisState = can.Signal("Axis_State", 32, 8, receivers=['Master'], choices={state.value: state.name for state in AxisState})
+    axisError = can.Signal("Axis_Error", 0, 32, receivers=['Master'], choices=enum_choices('AxisError'))
+    axisState = can.Signal("Axis_State", 32, 8, receivers=['Master'], choices=enum_choices('AxisState'))
     motorErrorFlag = can.Signal("Motor_Error_Flag", 40, 1, receivers=['Master'])
     encoderErrorFlag = can.Signal("Encoder_Error_Flag", 48, 1, receivers=['Master'])
     controllerErrorFlag = can.Signal("Controller_Error_Flag", 56, 1, receivers=['Master'])
@@ -35,17 +45,17 @@ for axisID in range(0, 8):
     estopMsg = can.Message(0x002, "Estop", 0, [], senders=['Master'])
 
     # 0x003 - Motor Error
-    motorError = can.Signal("Motor_Error", 0, 32, receivers=['Master'], choices={error.value: error.name for error in MotorError})
+    motorError = can.Signal("Motor_Error", 0, 32, receivers=['Master'], choices=enum_choices('MotorError'))
     motorErrorMsg = can.Message(0x003, "Get_Motor_Error", 8, [motorError], senders=[newNode.name])
 
     # 0x004 - Encoder Error
-    encoderError = can.Signal("Encoder_Error", 0, 32, receivers=['Master'], choices={error.value: error.name for error in EncoderError})
+    encoderError = can.Signal("Encoder_Error", 0, 32, receivers=['Master'], choices=enum_choices('EncoderError'))
     encoderErrorMsg = can.Message(
         0x004, "Get_Encoder_Error", 8, [encoderError], senders=[newNode.name]
     )
 
     # 0x005 - Sensorless Error
-    sensorlessError = can.Signal("Sensorless_Error", 0, 32, receivers=['Master'], choices={error.value: error.name for error in SensorlessEstimatorError})
+    sensorlessError = can.Signal("Sensorless_Error", 0, 32, receivers=['Master'], choices=enum_choices('SensorlessEstimatorError'))
     sensorlessErrorMsg = can.Message(
         0x005, "Get_Sensorless_Error", 8, [sensorlessError], senders=[newNode.name]
     )
@@ -55,7 +65,7 @@ for axisID in range(0, 8):
     axisNodeMsg = can.Message(0x006, "Set_Axis_Node_ID", 8, [axisNodeID], senders=['Master'])
 
     # 0x007 - Requested State
-    axisRequestedState = can.Signal("Axis_Requested_State", 0, 32, receivers=[newNode.name], choices={state.value: state.name for state in AxisState})
+    axisRequestedState = can.Signal("Axis_Requested_State", 0, 32, receivers=[newNode.name], choices=enum_choices('AxisState'))
     setAxisState = can.Message(
         0x007, "Set_Axis_State", 8, [axisRequestedState], senders=['Master']
     )
@@ -77,8 +87,8 @@ for axisID in range(0, 8):
     )
 
     # 0x00B - Set Controller Modes
-    controlMode = can.Signal("Control_Mode", 0, 32, receivers=[newNode.name], choices={state.value: state.name for state in ControlMode})
-    inputMode = can.Signal("Input_Mode", 32, 32, receivers=[newNode.name], choices={state.value: state.name for state in InputMode})
+    controlMode = can.Signal("Control_Mode", 0, 32, receivers=[newNode.name], choices=enum_choices('ControlMode'))
+    inputMode = can.Signal("Input_Mode", 32, 32, receivers=[newNode.name], choices=enum_choices('InputMode'))
     setControllerModeMsg = can.Message(
         0x00B, "Set_Controller_Mode", 8, [controlMode, inputMode], senders=['Master']
     )
@@ -172,10 +182,31 @@ for axisID in range(0, 8):
     getADCVoltageMsg = can.Message(0x01C, "Get_ADC_Voltage", 8, [adcVoltage], senders=[newNode.name])
 
     # 0x01D - Controller Error
-    controllerError = can.Signal("Controller_Error", 0, 32, receivers=['Master'], choices={error.value: error.name for error in ControllerError})
+    controllerError = can.Signal("Controller_Error", 0, 32, receivers=['Master'], choices=enum_choices('ControllerError'))
     controllerErrorMsg = can.Message(
         0x01D, "Get_Controller_Error", 8, [controllerError], senders=[newNode.name]
     )
+
+    # MINI extension. The host requests a page with DLC 1 on the same ID.
+    snapshot_fields = [
+        ("Reset_Flags", None), ("Encoder_First_Sample", "ms"), ("Axis_First_Ready", "ms"),
+        ("Disarm_Time", "ms"), ("Axis_Error", None), ("Motor_Error_Low", None),
+        ("Motor_Error_High", None), ("Encoder_Error", None), ("Controller_Error", None),
+        ("System_Error", None), ("Vbus_Voltage", "V"), ("CAN_Control_Age", "ms"),
+        ("Sensorless_Error", None), ("Software_Reset_Reason", None),
+    ]
+    snapshot_signals = [
+        can.Signal("Page", 0, 8, is_multiplexer=True, receivers=['Master']),
+        can.Signal("Format_Version", 8, 8, receivers=['Master']),
+        can.Signal("Valid", 16, 1, receivers=['Master']),
+        can.Signal("Disarm_Axis_State", 24, 8, receivers=['Master']),
+    ]
+    for page, (name, unit) in enumerate(snapshot_fields):
+        snapshot_signals.append(can.Signal(name, 32, 32, receivers=['Master'], unit=unit,
+                                           multiplexer_signal="Page", multiplexer_ids=[page],
+                                           is_float=(name == "Vbus_Voltage")))
+    faultSnapshotMsg = can.Message(0x01E, "Get_Fault_Snapshot", 8, snapshot_signals,
+                                   senders=[newNode.name])
 
     axisMsgs = [
         heartbeatMsg,
@@ -205,6 +236,7 @@ for axisID in range(0, 8):
         setVelGainsMsg,
         getADCVoltageMsg,
         controllerErrorMsg,
+        faultSnapshotMsg,
     ]
 
     masterMsgs = [
@@ -225,8 +257,9 @@ for axisID in range(0, 8):
 from itertools import chain
 msgList = list(chain.from_iterable(msgList))
 
-db = can.Database(msgList, nodes, buses, version='0.5.6')
+db = can.Database(msgList, nodes, buses, version='0.5.7')
 
-dump_file(db, "odrive-cansimple.dbc")
+with open("odrive-cansimple.dbc", "w", newline="\n") as dbc_file:
+    dbc_file.write(db.as_dbc_string().replace("\r\n", "\n"))
 db = load_file("odrive-cansimple.dbc")
 # print(db)

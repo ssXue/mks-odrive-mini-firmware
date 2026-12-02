@@ -4,6 +4,13 @@
 #include <odrive_main.h>
 #include <functional>
 
+// Called in the same critical section as the associated controller update.
+static void record_can_setpoint(Axis& axis) {
+    axis.can_.last_control_ms = HAL_GetTick();
+    axis.can_.has_control = true;
+    axis.watchdog_feed();
+}
+
 bool CANSimple::init() {
     for (size_t i = 0; i < AXIS_COUNT; ++i) {
         if (!renew_subscription(i)) {
@@ -57,7 +64,9 @@ void CANSimple::handle_can_message(const can_Message_t& msg) {
 
 void CANSimple::do_command(Axis& axis, const can_Message_t& msg) {
     const uint32_t cmd = get_cmd_id(msg.id);
-    axis.watchdog_feed();
+    if (!axis.config_.can.strict_watchdog) {
+        axis.watchdog_feed();
+    }
     switch (cmd) {
         case MSG_CO_NMT_CTRL:
             break;
@@ -134,7 +143,7 @@ void CANSimple::do_command(Axis& axis, const can_Message_t& msg) {
                 get_sensorless_estimates_callback(axis);
             break;
         case MSG_RESET_ODRIVE:
-            NVIC_SystemReset();
+            ODrive::reset_with_reason(ODrive::ResetReason::can);
             break;
         case MSG_GET_BUS_VOLTAGE_CURRENT:
             if (msg.rtr || msg.len == 0)
@@ -158,9 +167,48 @@ void CANSimple::do_command(Axis& axis, const can_Message_t& msg) {
         case MSG_GET_CONTROLLER_ERROR:
             get_controller_error_callback(axis);
             break;
+        case MSG_GET_FAULT_SNAPSHOT:
+            // The one-byte request and eight-byte response share an arbitration ID.
+            if (!msg.rtr && msg.len == 1)
+                get_fault_snapshot(axis, msg.buf[0]);
+            break;
         default:
             break;
     }
+}
+
+void CANSimple::get_fault_snapshot(const Axis& axis, uint8_t page) {
+    can_Message_t response{};
+    response.id = (axis.config_.can.node_id << NUM_CMD_ID_BITS) | MSG_GET_FAULT_SNAPSHOT;
+    response.isExt = axis.config_.can.is_extended;
+    response.len = 8;
+    response.buf[0] = page;
+    response.buf[1] = 1; // wire format version
+    const auto& fault = axis.fault_snapshot_;
+    CRITICAL_SECTION() {
+        response.buf[2] = fault.valid;
+        response.buf[3] = fault.axis_state;
+        uint32_t word;
+        switch (page) {
+            case 0: word = odrv.system_stats_.reset_flags; break;
+            case 1: word = axis.encoder_.first_valid_sample_ms_; break;
+            case 2: word = axis.first_ready_ms_; break;
+            case 3: word = fault.time_ms; break;
+            case 4: word = fault.axis_error; break;
+            case 5: word = static_cast<uint32_t>(fault.motor_error); break;
+            case 6: word = static_cast<uint32_t>(fault.motor_error >> 32); break;
+            case 7: word = fault.encoder_error; break;
+            case 8: word = fault.controller_error; break;
+            case 9: word = fault.system_error; break;
+            case 10: std::memcpy(&word, &fault.vbus_voltage, sizeof(word)); break;
+            case 11: word = fault.can_control_age_ms; break;
+            case 12: word = fault.sensorless_error; break;
+            case 13: word = odrv.system_stats_.software_reset_reason; break;
+            default: return;
+        }
+        can_setSignal(response, word, 32, 32, true);
+    }
+    canbus_->send_message(response);
 }
 
 void CANSimple::nmt_callback(const Axis& axis, const can_Message_t& msg) {
@@ -224,7 +272,15 @@ void CANSimple::set_axis_nodeid_callback(Axis& axis, const can_Message_t& msg) {
 }
 
 void CANSimple::set_axis_requested_state_callback(Axis& axis, const can_Message_t& msg) {
-    axis.requested_state_ = static_cast<Axis::AxisState>(can_getSignal<int32_t>(msg, 0, 32, true));
+    if (!can_has_data_payload(msg, 4)) {
+        return;
+    }
+    auto state = static_cast<Axis::AxisState>(can_getSignal<int32_t>(msg, 0, 32, true));
+    if (axis.config_.can.strict_watchdog && state == Axis::AXIS_STATE_CLOSED_LOOP_CONTROL &&
+        axis.current_state_ == Axis::AXIS_STATE_CLOSED_LOOP_CONTROL) {
+        return;  // Repeated state requests must not restart the motor and refresh the watchdog.
+    }
+    axis.requested_state_ = state;
 }
 
 void CANSimple::set_axis_startup_config_callback(Axis& axis, const can_Message_t& msg) {
@@ -272,19 +328,37 @@ bool CANSimple::get_encoder_count_callback(const Axis& axis) {
 }
 
 void CANSimple::set_input_pos_callback(Axis& axis, const can_Message_t& msg) {
-    axis.controller_.set_input_pos_and_steps(can_getSignal<float>(msg, 0, 32, true));
-    axis.controller_.input_vel_ = can_getSignal<int16_t>(msg, 32, 16, true, 0.001f, 0);
-    axis.controller_.input_torque_ = can_getSignal<int16_t>(msg, 48, 16, true, 0.001f, 0);
-    axis.controller_.input_pos_updated();
+    if (!can_has_finite_setpoint(msg, 8, 1)) {
+        return;
+    }
+    CRITICAL_SECTION() {
+        axis.controller_.set_input_pos_and_steps(can_getSignal<float>(msg, 0, 32, true));
+        axis.controller_.input_vel_ = can_getSignal<int16_t>(msg, 32, 16, true, 0.001f, 0);
+        axis.controller_.input_torque_ = can_getSignal<int16_t>(msg, 48, 16, true, 0.001f, 0);
+        axis.controller_.input_pos_updated();
+        record_can_setpoint(axis);
+    }
 }
 
 void CANSimple::set_input_vel_callback(Axis& axis, const can_Message_t& msg) {
-    axis.controller_.input_vel_ = can_getSignal<float>(msg, 0, 32, true);
-    axis.controller_.input_torque_ = can_getSignal<float>(msg, 32, 32, true);
+    if (!can_has_finite_setpoint(msg, 8, 2)) {
+        return;
+    }
+    CRITICAL_SECTION() {
+        axis.controller_.input_vel_ = can_getSignal<float>(msg, 0, 32, true);
+        axis.controller_.input_torque_ = can_getSignal<float>(msg, 32, 32, true);
+        record_can_setpoint(axis);
+    }
 }
 
 void CANSimple::set_input_torque_callback(Axis& axis, const can_Message_t& msg) {
-    axis.controller_.input_torque_ = can_getSignal<float>(msg, 0, 32, true);
+    if (!can_has_finite_setpoint(msg, 4, 1)) {
+        return;
+    }
+    CRITICAL_SECTION() {
+        axis.controller_.input_torque_ = can_getSignal<float>(msg, 0, 32, true);
+        record_can_setpoint(axis);
+    }
 }
 
 void CANSimple::set_controller_modes_callback(Axis& axis, const can_Message_t& msg) {

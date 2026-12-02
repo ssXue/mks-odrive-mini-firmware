@@ -26,7 +26,7 @@ bool Encoder::apply_config(ODriveIntf::MotorIntf::MotorType motor_type) {
             is_ready_ = true;
         if (config_.mode == Encoder::MODE_SINCOS)
             is_ready_ = true;
-        if (motor_type == Motor::MOTOR_TYPE_ACIM)
+        if (motor_type == Motor::MOTOR_TYPE_ACIM && !(config_.mode & MODE_FLAG_ABS))
             is_ready_ = true;
     }
 
@@ -90,7 +90,9 @@ void Encoder::enc_index_cb() {
         if (config_.use_index_offset)
             set_linear_count((int32_t)(config_.index_offset * config_.cpr));
         if (config_.pre_calibrated) {
-            is_ready_ = true;
+            if (!(config_.mode & MODE_FLAG_ABS)) {
+                is_ready_ = true;
+            }
             if(axis_->controller_.config_.anticogging.pre_calibrated){
                 axis_->controller_.anticogging_valid_ = true;
             }
@@ -530,6 +532,9 @@ void Encoder::decode_hall_samples() {
 bool Encoder::abs_spi_start_transaction() {
     if (mode_ & MODE_FLAG_ABS){
         if (Stm32SpiArbiter::acquire_task(&spi_task_)) {
+            if (mode_ == MODE_SPI_ABS_AMS) {
+                abs_spi_dma_tx_[0] = ams_spi_.next_command();
+            }
             spi_task_.ncs_gpio = abs_spi_cs_gpio_;
             spi_task_.tx_buf = (uint8_t*)abs_spi_dma_tx_;
             spi_task_.rx_buf = (uint8_t*)abs_spi_dma_rx_;
@@ -540,18 +545,19 @@ bool Encoder::abs_spi_start_transaction() {
             
             spi_arbiter_->transfer_async(&spi_task_);
         } else {
+            CRITICAL_SECTION() {
+                ++spi_transfer_error_count_;
+            }
             return false;
         }
     }
     return true;
 }
 
-uint8_t ams_parity(uint16_t v) {
-    v ^= v >> 8;
-    v ^= v >> 4;
-    v ^= v >> 2;
-    v ^= v >> 1;
-    return v & 1;
+void Encoder::record_first_valid_sample() {
+    if (first_valid_sample_ms_ == UINT32_MAX) {
+        first_valid_sample_ms_ = HAL_GetTick();
+    }
 }
 
 uint8_t cui_parity(uint16_t v) {
@@ -565,17 +571,27 @@ void Encoder::abs_spi_cb(bool success) {
     uint16_t pos;
 
     if (!success) {
+        CRITICAL_SECTION() {
+            ++spi_transfer_error_count_;
+        }
+        ams_spi_.reset();
         goto done;
     }
 
     switch (mode_) {
         case MODE_SPI_ABS_AMS: {
-            uint16_t rawVal = abs_spi_dma_rx_[0];
-            // check if parity is correct (even) and error flag clear
-            /*if (ams_parity(rawVal) || ((rawVal >> 14) & 1)) {
-                goto done;
-            }*/
-            pos = rawVal & 0x3fff;
+            switch (ams_spi_.decode(abs_spi_dma_rx_[0], pos)) {
+                case AmsSpiEncoder::Response::angle:
+                    break;
+                case AmsSpiEncoder::Response::parity_error:
+                    ++spi_parity_error_count_;
+                    goto done;
+                case AmsSpiEncoder::Response::error_flag:
+                    ++spi_error_flag_count_;
+                    goto done;
+                case AmsSpiEncoder::Response::discard:
+                    goto done;
+            }
         } break;
 
         case MODE_SPI_ABS_CUI: {
@@ -605,9 +621,7 @@ void Encoder::abs_spi_cb(bool success) {
 
     pos_abs_ = pos;
     abs_spi_pos_updated_ = true;
-    if (config_.pre_calibrated) {
-        is_ready_ = true;
-    }
+    record_first_valid_sample();
 
 done:
     Stm32SpiArbiter::release_task(&spi_task_);
@@ -653,10 +667,11 @@ int32_t Encoder::hall_model(float internal_pos) {
 bool Encoder::update() {
     // update internal encoder state.
     int32_t delta_enc = 0;
-    int32_t pos_abs_latched = pos_abs_; //LATCH
+    int32_t pos_abs_latched = 0;
 
     switch (mode_) {
         case MODE_INCREMENTAL: {
+            record_first_valid_sample();
             //TODO: use count_in_cpr_ instead as shadow_count_ can overflow
             //or use 64 bit
             int16_t delta_enc_16 = (int16_t)tim_cnt_sample_ - (int16_t)shadow_count_;
@@ -671,6 +686,7 @@ bool Encoder::update() {
             if (config_.hall_polarity_calibrated) {
                 int32_t hall_cnt;
                 if (decode_hall((hall_state_ ^ config_.hall_polarity), &hall_cnt)) {
+                    record_first_valid_sample();
                     if (calibrate_hall_phase_) {
                         if (sample_hall_phase_ && last_hall_cnt_.has_value()) {
                             int mod_hall_cnt = mod(hall_cnt - last_hall_cnt_.value(), 6);
@@ -720,6 +736,11 @@ bool Encoder::update() {
         } break;
 
         case MODE_SINCOS: {
+            // An unavailable analog channel is returned as -1 before subtracting 0.5.
+            if (sincos_sample_s_ >= -0.5f && sincos_sample_c_ >= -0.5f &&
+                (sincos_sample_s_ != 0.0f || sincos_sample_c_ != 0.0f)) {
+                record_first_valid_sample();
+            }
             float phase = fast_atan2(sincos_sample_s_, sincos_sample_c_);
             int fake_count = (int)(1000.0f * phase);
             //CPR = 6283 = 2pi * 1k
@@ -735,7 +756,14 @@ bool Encoder::update() {
         case MODE_SPI_ABS_CUI: 
         case MODE_SPI_ABS_AEAT:
         case MODE_SPI_ABS_MA732: {
-            if (abs_spi_pos_updated_ == false) {
+            // The SPI completion IRQ can preempt this control-loop IRQ.
+            bool updated;
+            CRITICAL_SECTION() {
+                pos_abs_latched = pos_abs_;
+                updated = abs_spi_pos_updated_;
+                abs_spi_pos_updated_ = false;
+            }
+            if (!updated) {
                 // Low pass filter the error
                 spi_error_rate_ += current_meas_period * (1.0f - spi_error_rate_);
                 if (spi_error_rate_ > 0.05f) {
@@ -745,10 +773,12 @@ bool Encoder::update() {
             } else {
                 // Low pass filter the error
                 spi_error_rate_ += current_meas_period * (0.0f - spi_error_rate_);
+                if (config_.pre_calibrated) {
+                    is_ready_ = true;
+                }
             }
 
-            abs_spi_pos_updated_ = false;
-            delta_enc = pos_abs_latched - count_in_cpr_; //LATCH
+            delta_enc = pos_abs_latched - count_in_cpr_;
             delta_enc = mod(delta_enc, config_.cpr);
             if (delta_enc > config_.cpr/2) {
                 delta_enc -= config_.cpr;

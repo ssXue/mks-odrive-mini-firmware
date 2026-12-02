@@ -277,6 +277,22 @@ bool Motor::disarm(bool* p_was_armed) {
         timer->Instance->BDTR &= ~TIM_BDTR_AOE; // prevent the PWMs from automatically enabling at the next update
         __HAL_TIM_MOE_DISABLE_UNCONDITIONALLY(timer);
         control_law_ = nullptr;
+
+        auto& fault = axis_->fault_snapshot_;
+        if (was_armed && !fault.valid && (axis_->error_ || error_ || odrv.error_)) {
+            const uint32_t now = HAL_GetTick();
+            fault.time_ms = now;
+            fault.axis_state = static_cast<uint8_t>(axis_->current_state_);
+            fault.can_control_age_ms = axis_->can_.has_control ? now - axis_->can_.last_control_ms : UINT32_MAX;
+            fault.vbus_voltage = vbus_voltage;
+            fault.system_error = odrv.error_;
+            fault.axis_error = axis_->error_;
+            fault.motor_error = error_;
+            fault.encoder_error = axis_->encoder_.error_;
+            fault.controller_error = axis_->controller_.error_;
+            fault.sensorless_error = axis_->sensorless_estimator_.error_;
+            fault.valid = true;
+        }
     }
 
     // Check necessary to prevent infinite recursion
@@ -618,6 +634,11 @@ void Motor::current_meas_cb(uint32_t timestamp, std::optional<Iph_ABC_t> current
             current->phB - DC_calib_.phB,
             current->phC - DC_calib_.phC
         };
+        // Exclude the two synthetic zero-current samples used during arming.
+        if (axis_->first_ready_ms_ == UINT32_MAX && axis_->current_state_ != Axis::AXIS_STATE_UNDEFINED
+                && axis_->axis_num_ == 0) {
+            axis_->first_ready_ms_ = HAL_GetTick();
+        }
     } else {
         current_meas_ = std::nullopt;
     }

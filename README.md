@@ -1,4 +1,13 @@
-![ODrive Logo](https://static1.squarespace.com/static/58aff26de4fcb53b5efd2f02/t/59bf2a7959cc6872bd68be7e/1505700483663/Odrive+logo+plus+text+black.png?format=1000w)
+# MKS ODrive MINI firmware
+
+This fork targets the MKS ODrive MINI single-power-stage board with the v3.6-56V build configuration.
+Download the MINI application, checksums and matching CAN database from the
+[0.5.7 release](https://github.com/ssXue/mks-odrive-mini-firmware/releases/tag/mks-fw-v0.5.7).
+The HEX is accepted by the repository's `odrivetool dfu <file.hex>`. Give the tool the local file so it selects the MINI image.
+Back up the board configuration before upgrading. Install the release's host wheel in a Python environment
+with `python -m pip install ./odrive-0.5.7-*.whl`. On Apple Silicon, install `libusb` with Homebrew first.
+Use these tools to restore an older JSON backup and verify it after reboot.
+See the [release notes](CHANGELOG.md) and the [CAN watchdog and fault snapshot](docs/can-protocol.rst#mini-057-watchdog-and-fault-snapshot).
 
 This project is all about accurately driving brushless motors, for cheap. The aim is to make it possible to use inexpensive brushless motors in high performance robotics projects, like [this](https://www.youtube.com/watch?v=WT4E5nb3KtY).
 

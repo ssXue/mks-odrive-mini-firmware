@@ -340,7 +340,13 @@ bool Axis::stop_closed_loop_control() {
 }
 
 bool Axis::run_closed_loop_control_loop() {
-    start_closed_loop_control();
+    if (start_closed_loop_control() && config_.can.strict_watchdog) {
+        CRITICAL_SECTION() {
+            if (motor_.is_armed_ && check_for_errors()) {
+                watchdog_feed();
+            }
+        }
+    }
     set_step_dir_active(config_.enable_step_dir);
 
     while ((requested_state_ == AXIS_STATE_UNDEFINED) && motor_.is_armed_) {
@@ -580,7 +586,9 @@ void Axis::run_state_machine_loop() {
                 //    goto invalid_state_label;
                 if (!motor_.is_calibrated_ || (encoder_.config_.direction==0 && !config_.enable_sensorless_mode))
                     goto invalid_state_label;
-                watchdog_feed();
+                if (!config_.can.strict_watchdog) {
+                    watchdog_feed();
+                }
                 status = run_closed_loop_control_loop();
             } break;
 

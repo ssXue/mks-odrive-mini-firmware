@@ -26,6 +26,8 @@ extern char serial_number_str[13];
 
 typedef struct {
     bool fully_booted;
+    uint32_t reset_flags;
+    uint8_t software_reset_reason;
     uint32_t uptime; // [ms]
     uint32_t min_heap_space; // FreeRTOS heap [Bytes]
     uint32_t max_stack_usage_axis; // minimum remaining space since startup [Bytes]
@@ -170,9 +172,11 @@ static Stm32Gpio get_gpio(size_t gpio_num) {
 // general system functions defined in main.cpp
 class ODrive : public ODriveIntf {
 public:
+    enum class ResetReason : uint8_t { api = 1, can = 2, save = 3, erase = 4, dfu = 5, save_failed = 6 };
+    [[noreturn]] static void reset_with_reason(ResetReason reason);
     bool save_configuration() override;
     void erase_configuration() override;
-    void reboot() override { NVIC_SystemReset(); }
+    void reboot() override { reset_with_reason(ResetReason::api); }
     void enter_dfu_mode() override;
     bool any_error();
     void clear_errors() override;

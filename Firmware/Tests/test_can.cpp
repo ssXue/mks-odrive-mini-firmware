@@ -15,6 +15,30 @@ enum InputMode {
 };
 
 TEST_SUITE("CAN Functions") {
+    TEST_CASE("setpoints require complete finite data before feeding the watchdog") {
+        can_Message_t msg;
+        for (uint8_t len = 0; len <= 9; ++len) {
+            msg.len = len;
+            CHECK(can_has_finite_setpoint(msg, 4, 1) == (len == 4 || len == 8)); // torque
+            CHECK(can_has_finite_setpoint(msg, 8, 1) == (len == 8)); // position plus integer FF
+            CHECK(can_has_finite_setpoint(msg, 8, 2) == (len == 8)); // velocity plus float FF
+        }
+        msg.len = 8;
+        msg.rtr = true;
+        CHECK_FALSE(can_has_finite_setpoint(msg, 4, 1));
+        msg.rtr = false;
+        for (float bad : {NAN, INFINITY, -INFINITY}) {
+            can_setSignal(msg, 0.0f, 0, 32, true);
+            can_setSignal(msg, bad, 32, 32, true);
+            CHECK_FALSE(can_has_finite_setpoint(msg, 8, 2));
+            CHECK(can_has_finite_setpoint(msg, 8, 1)); // integer feedforward fields
+            CHECK(can_has_finite_setpoint(msg, 4, 1)); // trailing torque padding
+            can_setSignal(msg, bad, 0, 32, true);
+            CHECK_FALSE(can_has_finite_setpoint(msg, 4, 1));
+            CHECK_FALSE(can_has_finite_setpoint(msg, 8, 1));
+        }
+    }
+
     TEST_CASE("reverse") {
         can_Message_t rxmsg;
         rxmsg.id = 0x000;

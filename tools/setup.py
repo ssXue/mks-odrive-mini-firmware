@@ -50,30 +50,40 @@ bump_rev = not is_post_release and not is_release
 from setuptools import setup
 import os
 import sys
+from pathlib import Path
+from runpy import run_path
 
 if sys.version_info < (3, 3):
   import exceptions
   PermissionError = exceptions.OSError
 
-creating_package = "sdist" in sys.argv
+creating_package = "sdist" in sys.argv or "bdist_wheel" in sys.argv
+tools_dir = Path(__file__).resolve().parent
+version_file_path = tools_dir / 'odrive' / 'version.txt'
+write_version_file = creating_package and not version_file_path.exists()
 
-# Load version from Git tag
-import odrive.version
-version = odrive.version.get_version_str(
-    git_only=creating_package,
+if creating_package:
+  for native_library in (tools_dir / 'odrive' / 'pyfibre' / 'fibre').glob('libfibre-*'):
+    with native_library.open('rb') as stream:
+      if stream.read(42).startswith(b'version https://git-lfs.github.com/spec/'):
+        raise SystemExit('Restore the Git LFS binary before packaging: ' + str(native_library))
+
+# Packaging metadata must be readable without loading a native USB backend.
+version_helpers = run_path(str(tools_dir / 'odrive' / 'version.py'))
+version = version_helpers['get_version_str'](
+    git_only=write_version_file,
     is_post_release=is_post_release,
     bump_rev=bump_rev,
     release_override=is_release)
 
 # If we're currently creating the package we need to autogenerate
 # a file that contains the version string
-if creating_package:
+if write_version_file:
   if is_post_release:
     version += str(post_rel_num)
   elif (devnum > 0):
     version += str(devnum)
 
-  version_file_path = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'odrive', 'version.txt')
   with open(version_file_path, mode='w') as version_file:
     version_file.write(version)
 
@@ -82,7 +92,7 @@ if not creating_package:
   import platform
   if platform.system() == 'Linux':
     try:
-      odrive.version.setup_udev_rules(None)
+      version_helpers['setup_udev_rules'](None)
     except Exception:
       print("Warning: could not set up udev rules. Run `sudo odrivetool udev-setup` to try again.")
 
@@ -121,5 +131,5 @@ try:
 
 finally:
   # clean up
-  if creating_package:
+  if write_version_file:
     os.remove(version_file_path)

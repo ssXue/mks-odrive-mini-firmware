@@ -6,6 +6,7 @@ import can
 import asyncio
 import time
 import math
+from itertools import cycle
 
 from fibre.utils import Logger
 from odrive.enums import *
@@ -69,16 +70,17 @@ async def record_messages(bus, node_id, extended_id, cmd_name, timeout = 5.0):
     try:
         # The timeout in can.Notifier only triggers if no new messages are received at all,
         # so we need a second monitoring method.
-        start = time.monotonic()
-        while True:
-            msg = await reader.get_message()
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                msg = await asyncio.wait_for(reader.get_message(), deadline - time.monotonic())
+            except asyncio.TimeoutError:
+                break
             if ((msg.arbitration_id == ((node_id << 5) | cmd_id)) and (msg.is_extended_id == extended_id) and not msg.is_remote_frame):
                 fields = struct.unpack(fmt, msg.data[:(struct.calcsize(fmt))]) 
                 res = {n: (fields[i] * s) for (i, (n, f, s)) in enumerate(cmd_spec[1])}
                 res['t'] = time.monotonic()
                 yield res
-            if (time.monotonic() - start) > timeout:
-                break
     finally:
         notifier.stop()
 
@@ -222,8 +224,45 @@ class TestSimpleCAN():
         fence()
         test_assert_eq(axis.controller.config.inertia, 55.086, range=0.0001)
 
-        # any CAN cmd will feed the watchdog
-        test_watchdog(axis, lambda: my_cmd('set_input_torque', input_torque=0.0), logger)
+        # Legacy configurations may use telemetry queries to keep an axis alive.
+        axis.config.can.strict_watchdog = False
+        test_watchdog(axis, fence, logger)
+
+        axis.config.can.strict_watchdog = True
+        feeds = cycle([
+            lambda: my_cmd('set_input_pos', input_pos=0, vel_ff=0, torque_ff=0),
+            lambda: my_cmd('set_input_vel', input_vel=0, torque_ff=0),
+            lambda: my_cmd('set_input_torque', input_torque=0),
+        ])
+        test_watchdog(axis, lambda: next(feeds)(), logger)
+
+        def send_raw(name, data=b'', remote=False):
+            arb_id = (node_id << 5) | command_set[name][0]
+            canbus.handle.send(can.Message(arbitration_id=arb_id, extended_id=extended_id,
+                                           is_remote_frame=remote, dlc=8 if remote else len(data), data=data))
+
+        # Some clients pad the four-byte torque payload to eight bytes.
+        test_assert_eq(axis.current_state, AXIS_STATE_IDLE)
+        send_raw('set_input_torque', struct.pack('<f4x', 0.25))
+        fence()
+        test_assert_eq(axis.controller.input_torque, 0.25)
+
+        axis.watchdog_feed()
+        axis.error = 0
+        # Keep diagnostic queries and invalid setpoints arriving throughout the timeout.
+        deadline = time.monotonic() + axis.config.watchdog_timeout + 0.3
+        while time.monotonic() < deadline:
+            send_raw('set_input_pos', struct.pack('<f', 1.0))
+            send_raw('set_input_pos', struct.pack('<fhh', math.nan, 1000, 1000))
+            send_raw('set_input_vel', struct.pack('<ff', 1.0, math.inf))
+            send_raw('set_input_torque', struct.pack('<f', -math.inf))
+            send_raw('set_input_torque', remote=True)
+            fence()
+            time.sleep(0.05)
+        test_assert_eq(axis.controller.input_pos, 0)
+        test_assert_eq(axis.controller.input_vel, 0)
+        test_assert_eq(axis.controller.input_torque, 0.25)
+        test_assert_eq(axis.error, AXIS_ERROR_WATCHDOG_TIMER_EXPIRED)
 
         logger.debug('testing heartbeat...')
         flush_rx() # Flush RX buffer to get a clean state for the heartbeat test
@@ -231,6 +270,32 @@ class TestSimpleCAN():
         test_assert_eq(len(heartbeats), 2.0 / 0.1, accuracy=0.05)
         test_assert_eq([msg['error'] for msg in heartbeats], [AXIS_ERROR_WATCHDOG_TIMER_EXPIRED] * len(heartbeats))
         test_assert_eq([msg['current_state'] for msg in heartbeats], [1] * len(heartbeats))
+
+        # Cross-check every page against the Fibre view of the same boot.
+        snapshot = axis.fault_snapshot
+        stats = odrive.handle.system_stats
+        page_values = [
+            stats.reset_flags, axis.encoder.first_valid_sample_ms, axis.first_ready_ms,
+            snapshot.time_ms, snapshot.axis_error, snapshot.motor_error & 0xffffffff,
+            snapshot.motor_error >> 32, snapshot.encoder_error, snapshot.controller_error,
+            snapshot.system_error, snapshot.vbus_voltage, snapshot.can_control_age_ms,
+            snapshot.sensorless_error, stats.software_reset_reason,
+        ]
+        snapshot_id = (node_id << 5) | 0x1e
+        for page, value in enumerate(page_values):
+            canbus.handle.send(can.Message(arbitration_id=snapshot_id, is_extended_id=extended_id,
+                                           data=bytes([page])))
+            deadline = time.monotonic() + 1.0
+            while time.monotonic() < deadline:
+                msg = canbus.handle.recv(max(0, deadline - time.monotonic()))
+                if (msg is not None and msg.arbitration_id == snapshot_id and msg.is_extended_id == extended_id
+                        and not msg.is_remote_frame and msg.dlc == 8 and msg.data[0] == page):
+                    expected = struct.pack('<BBBB' + ('f' if page == 10 else 'I'), page, 1,
+                                           snapshot.valid, snapshot.axis_state, value)
+                    test_assert_eq(bytes(msg.data), expected)
+                    break
+            else:
+                raise TestFailed("No fault snapshot response for page {}".format(page))
 
         logger.debug('testing reboot...')
         test_assert_eq(odrive.handle._on_lost.done(), False)

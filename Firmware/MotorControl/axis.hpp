@@ -16,6 +16,7 @@ class Axis;
 #include "task_timer.hpp"
 
 #include <array>
+#include <cstddef>
 
 class Axis : public ODriveIntf::AxisIntf {
 public:
@@ -54,6 +55,7 @@ public:
     struct CANConfig_t {
         uint32_t node_id = 0;
         bool is_extended = false;
+        bool strict_watchdog = true;
         uint32_t heartbeat_rate_ms = 100;
         uint32_t encoder_rate_ms = 10;
         uint32_t motor_error_rate_ms = 0;
@@ -65,6 +67,8 @@ public:
         uint32_t sensorless_rate_ms = 0;
         uint32_t bus_vi_rate_ms = 0;
     };
+    // strict_watchdog occupies padding in the v1 NVM layout.
+    static_assert(offsetof(CANConfig_t, heartbeat_rate_ms) == 8 && sizeof(CANConfig_t) == 48);
 
     struct Config_t {
         bool startup_motor_calibration = false;   //<! run motor calibration at startup, skip otherwise
@@ -106,7 +110,24 @@ public:
         bool is_homed = false;
     };
 
+    // Written once per boot, on the first armed-to-disarmed transition with an error.
+    struct FaultSnapshot {
+        bool valid = false;
+        uint8_t axis_state = 0;
+        uint32_t time_ms = UINT32_MAX;
+        uint32_t can_control_age_ms = UINT32_MAX;
+        float vbus_voltage = 0.0f;
+        uint32_t system_error = 0;
+        uint32_t axis_error = 0;
+        uint64_t motor_error = 0;
+        uint32_t encoder_error = 0;
+        uint32_t controller_error = 0;
+        uint32_t sensorless_error = 0;
+    };
+
     struct CAN_t {
+        uint32_t last_control_ms = 0;  // HAL tick of the last accepted CAN setpoint
+        bool has_control = false;
         uint32_t last_heartbeat = 0;
         uint32_t last_encoder = 0;
         uint32_t last_motor_error = 0;
@@ -204,6 +225,8 @@ public:
     AxisState& current_state_ = task_chain_.front();
     Homing_t homing_;
     CAN_t can_;
+    FaultSnapshot fault_snapshot_;
+    uint32_t first_ready_ms_ = UINT32_MAX;
 
 
     // watchdog

@@ -17,6 +17,7 @@ import os
 import usb.core
 import fibre
 import odrive
+from odrive import configuration
 from odrive.utils import Event, OperationAbortedException
 from odrive.dfuse import *
 
@@ -376,11 +377,11 @@ def update_device(device, firmware, logger, cancellation_token):
         logger.debug(" {:08X} to {:08X}".format(start, end - 1))
 
     # Back up configuration
-    do_backup_config = False
+    backup_filename = None
     if dfudev is None:
-        do_backup_config = device.user_config_loaded if hasattr(device, 'user_config_loaded') else False
-        if do_backup_config:
-            odrive.configuration.backup_config(device, None, logger)
+        if getattr(device, 'user_config_loaded', False):
+            backup_filename = configuration.get_temp_config_filename(device)
+            configuration.backup_config(device, backup_filename, logger)
     elif not odrive.utils.yes_no_prompt("The configuration cannot be backed up because the device is already in DFU mode. The configuration may be lost after updating. Do you want to continue anyway?", True):
         raise OperationAbortedException()
 
@@ -465,12 +466,21 @@ def update_device(device, firmware, logger, cancellation_token):
     if not found_in_dfu:
         logger.info("Waiting for the device to reappear...")
         device = odrive.find_any(odrive.default_usb_search_path, serial_number,
-                        cancellation_token, timeout=30)
+                                 cancellation_token, timeout=30, exclude_device=device)
 
-        if do_backup_config:
-            temp_config_filename = odrive.configuration.get_temp_config_filename(device)
-            odrive.configuration.restore_config(device, None, logger)
-            os.remove(temp_config_filename)
+        if device is None:
+            if backup_filename is not None:
+                logger.warn("Configuration backup retained at {}".format(backup_filename))
+            raise RuntimeError("Device {} did not reappear after DFU".format(serial_number))
+        if backup_filename is not None:
+            try:
+                configuration.restore_config(device, backup_filename, logger,
+                                             path=odrive.default_usb_search_path,
+                                             cancellation_token=cancellation_token)
+            except Exception:
+                logger.warn("Configuration backup retained at {}".format(backup_filename))
+                raise
+            os.remove(backup_filename)
         
         logger.success("Device firmware update successful.")
     else:

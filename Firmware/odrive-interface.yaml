@@ -137,6 +137,8 @@ interfaces:
         c_is_class: False
         attributes:
           uptime: readonly uint32
+          reset_flags: {type: readonly uint32, doc: STM32 RCC_CSR reset flags captured at boot (bits 25 through 31).}
+          software_reset_reason: {type: readonly uint8, doc: 'Software reset caller: 0 unknown, 1 API, 2 CAN, 3 save, 4 erase, 5 DFU, 6 failed save.'}
           min_heap_space: readonly uint32
           max_stack_usage_axis: readonly uint32
           max_stack_usage_usb: readonly uint32
@@ -475,6 +477,22 @@ interfaces:
             doc: There isn't a valid position estimate available.
       step_dir_active: readonly bool
       last_drv_fault: readonly uint32
+      first_ready_ms: {type: readonly uint32, doc: 'First tick with the MINI power axis state machine running and valid current samples. UINT32_MAX until observed.'}
+      fault_snapshot:
+        c_is_class: False
+        doc: First fault that disarmed an armed motor this boot. Read valid before reading the remaining fields.
+        attributes:
+          valid: readonly bool
+          axis_state: readonly uint8
+          time_ms: readonly uint32
+          can_control_age_ms: {type: readonly uint32, doc: 'Milliseconds since the last valid CAN setpoint at disarm. UINT32_MAX if none.'}
+          vbus_voltage: readonly float32
+          system_error: readonly uint32
+          axis_error: readonly uint32
+          motor_error: readonly uint64
+          encoder_error: readonly uint32
+          controller_error: readonly uint32
+          sensorless_error: readonly uint32
       steps: 
         type: readonly int64
         brief: The current commanded position, in steps, while in `step_dir` mode
@@ -598,6 +616,7 @@ interfaces:
     attributes:
       node_id: uint32
       is_extended: bool
+      strict_watchdog: {type: bool, doc: 'When enabled only valid CAN setpoints and entry into closed loop refresh the CAN-controlled axis watchdog. Disable for legacy CAN traffic feeding.'}
       heartbeat_rate_ms: uint32
       encoder_rate_ms: uint32
       motor_error_rate_ms: uint32
@@ -1295,6 +1314,10 @@ interfaces:
         type: int32
         doc: The last (valid) position from an absolute encoder, if used.
       spi_error_rate: readonly float32
+      spi_transfer_error_count: readonly uint32
+      spi_parity_error_count: readonly uint32
+      spi_error_flag_count: readonly uint32
+      first_valid_sample_ms: {type: readonly uint32, doc: 'First accepted encoder sample since boot in milliseconds. UINT32_MAX until observed.'}
       config:
         c_is_class: False
         attributes:

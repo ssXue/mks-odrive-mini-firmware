@@ -22,7 +22,8 @@ lib_names = {
     ('Linux', 'armv7l'): 'libfibre-linux-armhf.so',
     ('Linux', 'aarch64'): 'libfibre-linux-aarch64.so',
     ('Windows', 'AMD64'): 'libfibre-windows-amd64.dll',
-    ('Darwin', 'x86_64'): 'libfibre-macos-x86.dylib'
+    ('Darwin', 'x86_64'): 'libfibre-macos-x86.dylib',
+    ('Darwin', 'arm64'): 'libfibre-macos-arm64.dylib'
 }
 
 system_desc = (platform.system(), platform.machine())

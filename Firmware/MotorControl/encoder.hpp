@@ -8,6 +8,7 @@ class Encoder;
 #include "utils.hpp"
 #include <autogen/interfaces.hpp>
 #include "component.hpp"
+#include "ams_spi.hpp"
 
 
 class Encoder : public ODriveIntf::EncoderIntf {
@@ -110,6 +111,11 @@ public:
     float calib_scan_response_ = 0.0f; // debug report from offset calib
     int32_t pos_abs_ = 0;
     float spi_error_rate_ = 0.0f;
+    uint32_t spi_transfer_error_count_ = 0;
+    uint32_t spi_parity_error_count_ = 0;
+    uint32_t spi_error_flag_count_ = 0;
+    uint32_t first_valid_sample_ms_ = UINT32_MAX;
+    void record_first_valid_sample();
 
     OutputPort<float> pos_estimate_ = 0.0f; // [turn]
     OutputPort<float> vel_estimate_ = 0.0f; // [turn/s]
@@ -137,6 +143,7 @@ public:
     void abs_spi_cb(bool success);
     void abs_spi_cs_pin_init();
     bool abs_spi_pos_updated_ = false;
+    AmsSpiEncoder ams_spi_;
     Mode mode_ = MODE_INCREMENTAL;
     Stm32Gpio abs_spi_cs_gpio_;
     uint32_t abs_spi_cr1;

@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <iterator>
 
@@ -44,6 +45,24 @@ constexpr T can_getSignal(can_Message_t msg, const uint8_t startBit, const uint8
     T retVal;
     std::memcpy(&retVal, &tempVal, sizeof(T));
     return retVal;
+}
+
+// CANSimple clients use both the minimum DLC and eight-byte padded frames.
+inline bool can_has_data_payload(const can_Message_t& msg, uint8_t size) {
+    return !msg.rtr && size <= 8 && (msg.len == size || msg.len == 8);
+}
+
+// Position, velocity and torque commands start with one or two IEEE float32s.
+inline bool can_has_finite_setpoint(const can_Message_t& msg, uint8_t size, uint8_t float_count) {
+    if (!can_has_data_payload(msg, size) || float_count > size / sizeof(float)) {
+        return false;
+    }
+    for (uint8_t i = 0; i < float_count; ++i) {
+        if (!std::isfinite(can_getSignal<float>(msg, i * 32, 32, true))) {
+            return false;
+        }
+    }
+    return true;
 }
 
 template <typename T>

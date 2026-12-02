@@ -82,10 +82,18 @@ public:
      * @brief Completion method to be called from HAL_SPI_TxCpltCallback,
      * HAL_SPI_RxCpltCallback and HAL_SPI_TxRxCpltCallback.
      */
-    void on_complete();
+    void on_complete(bool success);
+    void handle_dma_irq(DMA_HandleTypeDef* stream);
 
 private:
-    bool start();
+    bool start(SpiTask& task);
+    void service();
+    enum class Result { pending, succeeded, rejected, dma_error };
+    Result result_ = Result::pending;
+    bool active_ = false;
+    bool servicing_ = false;
+    bool reinitialize_ = false;
+    unsigned dma_irq_depth_ = 0;
     
     SPI_HandleTypeDef* hspi_;
     SpiTask* task_list_ = nullptr;

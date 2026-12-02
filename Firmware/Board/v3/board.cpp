@@ -462,8 +462,18 @@ void HAL_SPI_RxCpltCallback(SPI_HandleTypeDef *hspi) {
 
 void HAL_SPI_TxRxCpltCallback(SPI_HandleTypeDef *hspi) {
     if (hspi == &hspi3) {
-        spi3_arbiter.on_complete();
+        spi3_arbiter.on_complete(true);
     }
+}
+
+void HAL_SPI_ErrorCallback(SPI_HandleTypeDef* hspi) {
+    if (hspi == &hspi3) {
+        spi3_arbiter.on_complete(false);
+    }
+}
+
+void spi3_handle_dma_irq(DMA_HandleTypeDef* stream) {
+    spi3_arbiter.handle_dma_irq(stream);
 }
 
 void TIM5_IRQHandler(void) {
