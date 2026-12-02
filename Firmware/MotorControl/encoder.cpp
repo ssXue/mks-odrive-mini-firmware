@@ -24,8 +24,7 @@ bool Encoder::apply_config(ODriveIntf::MotorIntf::MotorType motor_type) {
     if (config_.pre_calibrated) {
         if (config_.mode == Encoder::MODE_HALL && config_.hall_polarity_calibrated)
             is_ready_ = true;
-        // MKS: pre_calibrated applies to every absolute encoder mode, not only SINCOS
-        if (config_.mode != MODE_INCREMENTAL && config_.mode != Encoder::MODE_HALL)
+        if (config_.mode == Encoder::MODE_SINCOS)
             is_ready_ = true;
         if (motor_type == Motor::MOTOR_TYPE_ACIM)
             is_ready_ = true;
@@ -129,12 +128,14 @@ void Encoder::update_pll_gains() {
 }
 
 void Encoder::check_pre_calibrated() {
+    // A backup can select an SPI encoder before setup() latches config_.mode.
     // TODO: restoring config from python backup is fragile here (ACIM motor type must be set first)
-    if (axis_->motor_.config_.motor_type != Motor::MOTOR_TYPE_ACIM) {
-        /*if (!is_ready_)
-            config_.pre_calibrated = false;*/
-        if (mode_ == MODE_INCREMENTAL && !index_found_)
-            config_.pre_calibrated = false;
+    if ((config_.mode & MODE_FLAG_ABS) || axis_->motor_.config_.motor_type == Motor::MOTOR_TYPE_ACIM) {
+        return;
+    }
+
+    if (!is_ready_ || (mode_ == MODE_INCREMENTAL && !index_found_)) {
+        config_.pre_calibrated = false;
     }
 }
 
