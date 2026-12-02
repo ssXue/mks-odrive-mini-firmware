@@ -6,6 +6,7 @@
 * Add `axis.config.can.strict_watchdog`. Fresh configurations use strict feeding when the axis watchdog is enabled. Existing 0.5.6 flash configurations and full 0.5.6 JSON backups keep the legacy policy. Set the flag explicitly and save after updating the host to send periodic setpoints.
 * Expose reset source, first encoder sample, first power-axis readiness and the first fault that disarmed each motor this boot over Fibre and CANSimple command `0x1e`. See the [wire format](docs/can-protocol.rst#mini-057-watchdog-and-fault-snapshot).
 * Verify restored writable configuration against the same device after reboot. The firmware updater retains its JSON backup if verification fails. Export a JSON backup before downgrading since 0.5.6 cannot load the new flash record written by 0.5.7.
+* Accept legacy GPIO mapping backups that encode a disconnected endpoint as `[0, 0]`. For a nonzero numeric endpoint from an older interface, supply its named Fibre property path before restoring.
 
 ## [0.5.6] - Unreleased
 

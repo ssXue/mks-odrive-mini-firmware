@@ -88,9 +88,21 @@ def _restore_fields(obj, data, path=()):
                 yield field_path, prop, value
 
 
-def _resolve_value(root, value):
+def _resolve_value(root, field, value):
     # Fibre serializes endpoint references as paths, e.g.
     # axis0.controller._input_pos_property. Other backup values are scalars.
+    if isinstance(value, (list, tuple)):
+        name = '.'.join(field)
+        if (len(field) != 3 or field[0] != 'config' or field[2] != 'endpoint'
+                or not field[1].startswith('gpio')
+                or not field[1].endswith(('_pwm_mapping', '_analog_mapping'))):
+            raise ValueError("Expected a scalar configuration value for " + name)
+        # Older Fibre exported (endpoint ID, interface CRC). Only the null
+        # reference has a meaning independent of the firmware's interface.
+        if len(value) == 2 and all(type(part) is int and part == 0 for part in value):
+            return None
+        raise ValueError("Cannot migrate raw endpoint {!r} for {}. Replace it with the target "
+                         "Fibre property path, e.g. axis0.controller._input_pos_property.".format(value, name))
     if not isinstance(value, str):
         return value
     obj = root
@@ -130,7 +142,9 @@ def _verify_fields(device, fields):
             for part in field[:-1]:
                 obj = getattr(obj, part)
             actual = getattr(obj, '_' + field[-1] + '_property').read()
-            expected = _resolve_value(device, value)
+            if isinstance(actual, (list, tuple)):
+                actual = _resolve_value(device, field, actual)
+            expected = _resolve_value(device, field, value)
             if not _matches(actual, expected):
                 actual = obj_to_path(device, actual) if isinstance(actual, fibre.libfibre.RemoteObject) else actual
                 mismatches.append("{} (expected {!r}, read {!r})".format(name, value, actual))
@@ -195,7 +209,7 @@ def restore_config(device, filename, logger, path=odrive.default_search_path, ca
     fields = sorted(_restore_fields(device, data), key=lambda f: f[0][-1] == 'pre_calibrated')
     if not fields:
         raise ValueError("Backup contains no writable configuration fields")
-    writes = [(field, prop, _resolve_value(device, value)) for field, prop, value in fields]
+    writes = [(field, prop, _resolve_value(device, field, value)) for field, prop, value in fields]
     for field, prop, value in writes:
         try:
             prop.exchange(value)

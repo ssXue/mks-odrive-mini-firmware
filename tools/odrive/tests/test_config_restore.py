@@ -191,6 +191,30 @@ class ConfigRestoreTests(unittest.TestCase):
         self.device.config._endpoint_property.exchange.assert_called_once_with(
             self.device.config._current_limit_property)
 
+    def test_legacy_null_endpoint_pairs_round_trip_as_null(self):
+        mappings = ['gpio{}_pwm_mapping'.format(i) for i in range(1, 5)] + [
+            'gpio3_analog_mapping', 'gpio4_analog_mapping']
+        for name in mappings:
+            for board in (self.device, self.fresh):
+                mapping = Node()
+                setattr(board.config, name, mapping)
+                mapping.prop('endpoint', None)
+        # A legacy reader may also return the null pair on readback.
+        self.fresh.config.gpio3_analog_mapping._endpoint_property.read.return_value = (0, 0)
+        self.restore({'config': {name: {'endpoint': [0, 0]} for name in mappings}})
+        for name in mappings:
+            getattr(self.device.config, name)._endpoint_property.exchange.assert_called_once_with(None)
+
+    def test_nonzero_legacy_endpoint_or_array_on_scalar_rejected_before_write(self):
+        self.device.config.gpio1_pwm_mapping = Node()
+        self.device.config.gpio1_pwm_mapping.prop('endpoint', None)
+        with self.assertRaisesRegex(ValueError, r'gpio1_pwm_mapping\.endpoint.*Fibre property path'):
+            self.restore({'config': {'current_limit': 4, 'gpio1_pwm_mapping': {'endpoint': [10, 32422]}}})
+        self.device.config._current_limit_property.exchange.assert_not_called()
+        with self.assertRaisesRegex(ValueError, 'scalar configuration value for config.current_limit'):
+            self.restore({'config': {'current_limit': [0, 0]}})
+        self.device.save_configuration.assert_not_called()
+
     def test_discovery_excludes_previous_connection_and_times_out(self):
         serial = '1ABC234567'
         with patch.object(odrive, '_discovery_started', [True]), patch.object(
