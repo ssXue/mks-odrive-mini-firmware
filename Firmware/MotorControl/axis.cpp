@@ -150,7 +150,10 @@ void Axis::set_step_dir_active(bool active) {
 bool Axis::do_checks(uint32_t timestamp) {
     // Sub-components should use set_error which will propegate to this error_
     motor_.effective_current_lim();
-    motor_.do_checks(timestamp);
+    // MKS: only axis0 has a gate driver, an unset up axis1 is not a fault
+    if (axis_num_ == 0) {
+        motor_.do_checks(timestamp);
+    }
 
     // Check for endstop presses
     if (min_endstop_.config_.enabled && min_endstop_.rose() && !(current_state_ == AXIS_STATE_HOMING)) {
@@ -445,7 +448,10 @@ bool Axis::run_idle_loop() {
     mechanical_brake_.engage();
     set_step_dir_active(config_.enable_step_dir && config_.step_dir_always_on);
     while (requested_state_ == AXIS_STATE_UNDEFINED) {
-        motor_.setup();
+        // MKS: only axis0 has a gate driver, never try to set up axis1's
+        if (axis_num_ == 0) {
+            motor_.setup();
+        }
         osDelay(1);
     }
     return check_for_errors();
