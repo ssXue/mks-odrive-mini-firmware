@@ -116,8 +116,8 @@ public:
     size_t length_;
 };
 
-template<typename TStream, typename T>
-TStream& operator<<(TStream& stream, const HexArrayPrinter<T>& printer) {
+template<typename T>
+std::ostream& operator<<(std::ostream& stream, const HexArrayPrinter<T>& printer) {
     for (size_t pos = 0; pos < printer.length_; ++pos) {
         stream << " " << as_hex(printer.ptr_[pos]);
         if (((pos + 1) % 16) == 0)
