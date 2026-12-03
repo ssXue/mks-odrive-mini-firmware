@@ -16,8 +16,16 @@ static void enc_index_cb_wrapper(void* ctx) {
     reinterpret_cast<Encoder*>(ctx)->enc_index_cb();
 }
 
+bool Encoder::is_enabled() const {
+    return static_cast<size_t>(axis_->axis_num_) < odrv.encoder_axis_count_;
+}
+
 bool Encoder::apply_config(ODriveIntf::MotorIntf::MotorType motor_type) {
     config_.parent = this;
+    if (!is_enabled()) {
+        is_ready_ = false;
+        return true;
+    }
 
     update_pll_gains();
 
@@ -110,6 +118,9 @@ void Encoder::enc_index_cb() {
 }
 
 void Encoder::set_idx_subscribe(bool override_enable) {
+    if (!is_enabled()) {
+        return;
+    }
     if (config_.use_index && (override_enable || !config_.find_idx_on_lockin_only)) {
         if (!index_gpio_.subscribe(true, false, enc_index_cb_wrapper, this)) {
             odrv.misconfigured_ = true;
@@ -120,6 +131,9 @@ void Encoder::set_idx_subscribe(bool override_enable) {
 }
 
 void Encoder::update_pll_gains() {
+    if (!is_enabled()) {
+        return;
+    }
     pll_kp_ = 2.0f * config_.bandwidth;  // basic conversion to discrete time
     pll_ki_ = 0.25f * (pll_kp_ * pll_kp_); // Critically damped
 
@@ -132,7 +146,7 @@ void Encoder::update_pll_gains() {
 void Encoder::check_pre_calibrated() {
     // A backup can select an SPI encoder before setup() latches config_.mode.
     // TODO: restoring config from python backup is fragile here (ACIM motor type must be set first)
-    if ((config_.mode & MODE_FLAG_ABS) || axis_->motor_.config_.motor_type == Motor::MOTOR_TYPE_ACIM) {
+    if (!is_enabled() || (config_.mode & MODE_FLAG_ABS) || axis_->motor_.config_.motor_type == Motor::MOTOR_TYPE_ACIM) {
         return;
     }
 
@@ -143,6 +157,9 @@ void Encoder::check_pre_calibrated() {
 
 // Function that sets the current encoder count to a desired 32-bit value.
 void Encoder::set_linear_count(int32_t count) {
+    if (!is_enabled()) {
+        return;
+    }
     // Disable interrupts to make a critical section to avoid race condition
     uint32_t prim = cpu_enter_critical();
 

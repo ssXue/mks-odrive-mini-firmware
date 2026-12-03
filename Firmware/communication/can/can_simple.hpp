@@ -104,12 +104,10 @@ class CANSimple {
     }
 
     CanBusBase* canbus_;
-    CanBusBase::CanSubscription* subscription_handles_[AXIS_COUNT];
+    CanBusBase::CanSubscription* subscription_handles_[POWER_AXIS_COUNT] = {};
 
-    // TODO: we this is a hack but actually we should use protocol hooks to
-    // renew our filter when the node ID changes
-    uint32_t node_ids_[AXIS_COUNT];
-    bool extended_node_ids_[AXIS_COUNT];
+    uint32_t node_ids_[POWER_AXIS_COUNT] = {};
+    bool extended_node_ids_[POWER_AXIS_COUNT] = {};
 };
 
 #endif

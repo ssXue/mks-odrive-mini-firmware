@@ -66,6 +66,28 @@ public:
         uint32_t iq_rate_ms = 0;
         uint32_t sensorless_rate_ms = 0;
         uint32_t bus_vi_rate_ms = 0;
+
+        void set_node_id(uint32_t value) { set_and_notify(node_id, value); }
+        void set_is_extended(bool value) { set_and_notify(is_extended, value); }
+        void set_heartbeat_rate_ms(uint32_t value) { set_and_notify(heartbeat_rate_ms, value); }
+        void set_encoder_rate_ms(uint32_t value) { set_and_notify(encoder_rate_ms, value); }
+        void set_motor_error_rate_ms(uint32_t value) { set_and_notify(motor_error_rate_ms, value); }
+        void set_encoder_error_rate_ms(uint32_t value) { set_and_notify(encoder_error_rate_ms, value); }
+        void set_controller_error_rate_ms(uint32_t value) { set_and_notify(controller_error_rate_ms, value); }
+        void set_sensorless_error_rate_ms(uint32_t value) { set_and_notify(sensorless_error_rate_ms, value); }
+        void set_encoder_count_rate_ms(uint32_t value) { set_and_notify(encoder_count_rate_ms, value); }
+        void set_iq_rate_ms(uint32_t value) { set_and_notify(iq_rate_ms, value); }
+        void set_sensorless_rate_ms(uint32_t value) { set_and_notify(sensorless_rate_ms, value); }
+        void set_bus_vi_rate_ms(uint32_t value) { set_and_notify(bus_vi_rate_ms, value); }
+
+    private:
+        template <typename T> void set_and_notify(T& field, T value) {
+            if (field != value) {
+                field = value;
+                notify_server();
+            }
+        }
+        void notify_server() const;
     };
     // strict_watchdog occupies padding in the v1 NVM layout.
     static_assert(offsetof(CANConfig_t, heartbeat_rate_ms) == 8 && sizeof(CANConfig_t) == 48);
@@ -155,6 +177,7 @@ public:
 
     bool apply_config();
     void clear_config();
+    void set_requested_state(AxisState state);
 
     void start_thread();
     bool wait_for_control_iteration();

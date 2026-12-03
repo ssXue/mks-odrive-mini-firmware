@@ -50,7 +50,12 @@ public:
         Encoder* parent = nullptr;
         void set_use_index(bool value) { use_index = value; parent->set_idx_subscribe(); }
         void set_find_idx_on_lockin_only(bool value) { find_idx_on_lockin_only = value; parent->set_idx_subscribe(); }
-        void set_abs_spi_cs_gpio_pin(uint16_t value) { abs_spi_cs_gpio_pin = value; parent->abs_spi_cs_pin_init(); }
+        void set_abs_spi_cs_gpio_pin(uint16_t value) {
+            abs_spi_cs_gpio_pin = value;
+            if (parent->is_enabled()) {
+                parent->abs_spi_cs_pin_init();
+            }
+        }
         void set_pre_calibrated(bool value) { pre_calibrated = value; parent->check_pre_calibrated(); }
         void set_bandwidth(float value) { bandwidth = value; parent->update_pll_gains(); }
     };
@@ -60,6 +65,7 @@ public:
             Stm32SpiArbiter* spi_arbiter);
     
     bool apply_config(ODriveIntf::MotorIntf::MotorType motor_type);
+    bool is_enabled() const;
     void setup();
     void set_error(Error error);
     bool do_checks();

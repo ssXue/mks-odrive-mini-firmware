@@ -4,7 +4,7 @@
 #include "MotorControl/nvm_config.hpp"
 
 namespace {
-// An abbreviated v1 record, with nonzero bytes in unused CAN config padding.
+// Abbreviated flash records with nonzero bytes in formerly unused padding.
 std::array<uint8_t, 10> flash;
 }
 
@@ -23,7 +23,7 @@ int NVM_write(size_t offset, uint8_t* data, size_t size) {
 }
 int NVM_commit() { return 0; }
 
-TEST_CASE("NVM recognizes the legacy layout and writes the new version") {
+TEST_CASE("NVM identifies v1 and v2 records and writes v3") {
     flash = {1, 0, 0, 0, 1, 0xab, 0xcd, 0xef, 0xb4, 0x1e};
     ConfigManager manager;
     std::array<uint8_t, 8> payload;
@@ -35,19 +35,33 @@ TEST_CASE("NVM recognizes the legacy layout and writes the new version") {
     CHECK(size == flash.size());
     CHECK(version == 1);
 
-    REQUIRE(manager.prepare_store());
-    REQUIRE(manager.write(&payload));
-    REQUIRE(manager.start_store(&size));
-    REQUIRE(manager.write(&payload));
-    REQUIRE(manager.finish_store());
-    CHECK(flash[8] == 0x90);
-    CHECK(flash[9] == 0x35);
+    flash[8] = 0x90;
+    flash[9] = 0x35;
     REQUIRE(manager.start_load());
     REQUIRE(manager.read(&payload));
     REQUIRE(manager.finish_load(&size, &version));
     CHECK(version == 2);
 
-    flash[0] ^= 0x01;
+    REQUIRE(manager.prepare_store());
+    REQUIRE(manager.write(&payload));
+    REQUIRE(manager.start_store(&size));
+    REQUIRE(manager.write(&payload));
+    REQUIRE(manager.finish_store());
+    CHECK(flash[8] == 0xaf);
+    CHECK(flash[9] == 0xc7);
+    REQUIRE(manager.start_load());
+    REQUIRE(manager.read(&payload));
+    REQUIRE(manager.finish_load(&size, &version));
+    CHECK(version == 3);
+
+    SUBCASE("unknown version") {
+        flash[8] = 0xd8;
+        flash[9] = 0x63;
+    }
+    SUBCASE("damaged v3 payload") {
+        flash[0] ^= 0x01;
+    }
+
     REQUIRE(manager.start_load());
     REQUIRE(manager.read(&payload));
     CHECK_FALSE(manager.finish_load(&size, &version));

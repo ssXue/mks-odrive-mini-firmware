@@ -7,6 +7,9 @@
 * Expose reset source, first encoder sample, first power-axis readiness and the first fault that disarmed each motor this boot over Fibre and CANSimple command `0x1e`. See the [wire format](docs/can-protocol.rst#mini-057-watchdog-and-fault-snapshot).
 * Verify restored writable configuration against the same device after reboot. The firmware updater retains its JSON backup if verification fails. Export a JSON backup before downgrading since 0.5.6 cannot load the new flash record written by 0.5.7.
 * Accept legacy GPIO mapping backups that encode a disconnected endpoint as `[0, 0]`. For a nonzero numeric endpoint from an older interface, supply its named Fibre property path before restoring.
+* Run the 8 kHz motor work, axis state machine and CANSimple node only for the physical power stage on `axis0`. This frees the 2048-byte axis1 thread stack in the RTOS heap. TIM8 continues to synchronize the axis0 ADC and PWM windows.
+* Keep `axis1` available over Fibre for configuration and optional encoder feedback. The second encoder is enabled at boot if axis0 selects it for load or mirror feedback, or if `config.enable_axis1_encoder` is set. Axis1 remains idle in each mode. See the [configuration example](README.md#mini-axis1).
+* Read flash configurations written by 0.5.6 and by the 0.5.7 build of 2026-12-02 with the standalone encoder flag off. Preserve saved feedback selections and migrate GPIO mappings from that build's Fibre interface. A board that saves with this build writes a flash record that neither can load; export a JSON configuration backup before downgrading.
 
 ## [0.5.6] - Unreleased
 

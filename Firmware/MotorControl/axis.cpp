@@ -40,6 +40,23 @@ Axis::Axis(int axis_num,
     min_endstop_.axis_ = this;
     max_endstop_.axis_ = this;
     mechanical_brake_.axis_ = this;
+    if (axis_num_ >= POWER_AXIS_COUNT) {
+        current_state_ = AXIS_STATE_IDLE;
+        requested_state_ = AXIS_STATE_UNDEFINED;
+    }
+}
+
+void Axis::set_requested_state(AxisState state) {
+    if (axis_num_ < POWER_AXIS_COUNT) {
+        requested_state_ = state;
+    } else if (state == AXIS_STATE_IDLE || state == AXIS_STATE_UNDEFINED) {
+        // As in the state machine thread, the next harmless request drops the
+        // invalid-state error left by an earlier one.
+        error_ &= ~ERROR_INVALID_STATE;
+    } else {
+        // There is no power stage to run this request.
+        error_ |= ERROR_INVALID_STATE;
+    }
 }
 
 Axis::LockinConfig_t Axis::default_calibration() {
@@ -150,10 +167,7 @@ void Axis::set_step_dir_active(bool active) {
 bool Axis::do_checks(uint32_t timestamp) {
     // Sub-components should use set_error which will propegate to this error_
     motor_.effective_current_lim();
-    // MKS: only axis0 has a gate driver, an unset up axis1 is not a fault
-    if (axis_num_ == 0) {
-        motor_.do_checks(timestamp);
-    }
+    motor_.do_checks(timestamp);
 
     // Check for endstop presses
     if (min_endstop_.config_.enabled && min_endstop_.rose() && !(current_state_ == AXIS_STATE_HOMING)) {
@@ -274,7 +288,7 @@ bool Axis::start_closed_loop_control() {
             controller_.pos_estimate_circular_src_.disconnect();
             controller_.pos_wrap_src_.disconnect();
             controller_.vel_estimate_src_.connect_to(&sensorless_estimator_.vel_estimate_);
-        } else if (controller_.config_.load_encoder_axis < AXIS_COUNT) {
+        } else if (controller_.config_.load_encoder_axis < odrv.encoder_axis_count_) {
             Axis* ax = &axes[controller_.config_.load_encoder_axis];
             controller_.pos_estimate_circular_src_.connect_to(&ax->encoder_.pos_circular_);
             controller_.pos_wrap_src_.connect_to(&controller_.config_.circular_setpoint_range);
@@ -383,7 +397,9 @@ bool Axis::run_homing() {
 
     bool done = false;
 
-    start_closed_loop_control();
+    if (!start_closed_loop_control()) {
+        return false;
+    }
 
     // Driving toward the endstop
     while ((requested_state_ == AXIS_STATE_UNDEFINED) && motor_.is_armed_ && !(done = min_endstop_.get_state())) {
@@ -409,7 +425,9 @@ bool Axis::run_homing() {
     controller_.config_.input_mode = Controller::INPUT_MODE_TRAP_TRAJ;
 
     // Initialize closed loop control, and then set the desired location.
-    start_closed_loop_control();
+    if (!start_closed_loop_control()) {
+        return false;
+    }
     
     controller_.input_pos_ = pos_estimate_local.value() + min_endstop_.config_.offset;
     controller_.pos_setpoint_ = pos_estimate_local.value();
@@ -433,7 +451,7 @@ bool Axis::run_homing() {
     // Set the current position to 0, the target to zero, and make sure we're path planning from 0 to 0
     encoder_.set_linear_count(0); 
     const auto load_encoder_axis = controller_.config_.load_encoder_axis;
-    if(load_encoder_axis != axis_num_ && load_encoder_axis < AXIS_COUNT) {
+    if (load_encoder_axis != axis_num_ && load_encoder_axis < odrv.encoder_axis_count_) {
         axes[load_encoder_axis].encoder_.set_linear_count(0);
     }
     controller_.input_pos_ = 0.0f;
@@ -454,10 +472,7 @@ bool Axis::run_idle_loop() {
     mechanical_brake_.engage();
     set_step_dir_active(config_.enable_step_dir && config_.step_dir_always_on);
     while (requested_state_ == AXIS_STATE_UNDEFINED) {
-        // MKS: only axis0 has a gate driver, never try to set up axis1's
-        if (axis_num_ == 0) {
-            motor_.setup();
-        }
+        motor_.setup();
         osDelay(1);
     }
     return check_for_errors();

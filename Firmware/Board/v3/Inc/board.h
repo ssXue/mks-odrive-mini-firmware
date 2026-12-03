@@ -28,7 +28,9 @@
 #define SHUNT_RESISTANCE (500e-6f)
 #endif
 
+// The MINI keeps both Fibre/NVM axis slots and has one physical power stage.
 #define AXIS_COUNT (2)
+#define POWER_AXIS_COUNT (1)
 
 // Total count of GPIOs, including encoder pins, CAN pins and a dummy GPIO0.
 // ODrive v3.4 and earlier don't have GPIOs 6, 7 and 8 but to keep the numbering

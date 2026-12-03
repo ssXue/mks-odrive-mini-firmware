@@ -79,7 +79,7 @@ osThreadId analog_thread = 0;
 // @brief Arms the brake resistor
 void safety_critical_arm_brake_resistor() {
     CRITICAL_SECTION() {
-        for (size_t i = 0; i < AXIS_COUNT; ++i) {
+        for (size_t i = 0; i < POWER_AXIS_COUNT; ++i) {
             axes[i].motor_.I_bus_ = 0.0f;
         }
         brake_resistor_armed = true;
@@ -107,7 +107,7 @@ void safety_critical_disarm_brake_resistor() {
 
     // Check necessary to prevent infinite recursion
     if (brake_resistor_was_armed) {
-        for (auto& axis: axes) {
+        for (auto& axis : power_axes()) {
             axis.motor_.disarm();
         }
     }
@@ -138,12 +138,9 @@ void safety_critical_apply_brake_resistor_timings(uint32_t low_off, uint32_t hig
 /* Function implementations --------------------------------------------------*/
 
 void start_adc_pwm() {
-    // Disarm motors
-    for (auto& axis: axes) {
-        axis.motor_.disarm();
-    }
-
-    for (Motor& motor: motors) {
+    for (auto& axis : power_axes()) {
+        Motor& motor = axis.motor_;
+        motor.disarm();
         // Init PWM
         int half_load = TIM_1_8_PERIOD_CLOCKS / 2;
         motor.timer_->Instance->CCR1 = half_load;
@@ -321,7 +318,7 @@ void vbus_sense_adc_cb(uint32_t adc_value) {
 // brake resistor PWM accordingly.
 void update_brake_current() {
     float Ibus_sum = 0.0f;
-    for (size_t i = 0; i < AXIS_COUNT; ++i) {
+    for (size_t i = 0; i < POWER_AXIS_COUNT; ++i) {
         if (axes[i].motor_.is_armed_) {
             Ibus_sum += axes[i].motor_.I_bus_;
         }

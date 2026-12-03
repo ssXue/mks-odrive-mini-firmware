@@ -9,6 +9,31 @@ with `python -m pip install ./odrive-0.5.7-*.whl`. On Apple Silicon, install `li
 Use these tools to restore an older JSON backup and verify it after reboot.
 See the [release notes](CHANGELOG.md) and the [CAN watchdog and fault snapshot](docs/can-protocol.rst#mini-057-watchdog-and-fault-snapshot).
 
+### MINI axis1
+
+The MINI runs its motor control loop and CANSimple node on `axis0`. By default
+`axis1` stays idle, with its encoder sampling and axis thread disabled. The
+`axis1` Fibre object and saved settings are still available. Any
+`axis1.requested_state` other than idle raises `ERROR_INVALID_STATE` on `axis1`;
+the next idle request or `clear_errors()` removes it. Hosts that monitor CAN
+heartbeats should use the node ID configured on `axis0`.
+
+The firmware enables the second encoder at boot when `axis0.controller.config.load_encoder_axis`
+is 1, or when `axis0` uses mirror input mode with `axis_to_mirror` set to 1.
+The mirror source supplies position and velocity, with zero torque feedforward.
+To read a standalone second encoder over Fibre, set the following in `odrivetool`
+after configuring its sensor type and pins.
+
+```python
+odrv0.config.enable_axis1_encoder = True
+odrv0.save_configuration()
+```
+
+Saving reboots the MINI. It selects the encoder inputs during that boot.
+To stop sampling the second encoder, clear the flag and any load or mirror
+selection that uses it, then save again. A configured SPI encoder's chip select
+is driven inactive once at startup so the gate driver can share the bus.
+
 This project is all about accurately driving brushless motors, for cheap. The aim is to make it possible to use inexpensive brushless motors in high performance robotics projects, like [this](https://www.youtube.com/watch?v=WT4E5nb3KtY).
 
 | Branch | Build Status |

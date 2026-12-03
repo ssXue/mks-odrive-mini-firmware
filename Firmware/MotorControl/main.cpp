@@ -44,7 +44,8 @@ void StatusLedController::update() {
 #if HW_VERSION_MAJOR == 4
     uint32_t t = HAL_GetTick();
 
-    bool is_booting = std::any_of(axes.begin(), axes.end(), [](Axis& axis){
+    const auto powered = power_axes();
+    bool is_booting = std::any_of(powered.begin(), powered.end(), [](Axis& axis){
         return axis.current_state_ == Axis::AXIS_STATE_UNDEFINED;
     });
 
@@ -52,7 +53,7 @@ void StatusLedController::update() {
         return;
     }
 
-    bool is_armed = std::any_of(axes.begin(), axes.end(), [](Axis& axis){
+    bool is_armed = std::any_of(powered.begin(), powered.end(), [](Axis& axis){
         return axis.motor_.is_armed_;
     });
     bool any_error = odrv.any_error();
@@ -105,6 +106,24 @@ static bool config_read_all() {
     return success;
 }
 
+// This interface inserts config.enable_axis1_encoder at ID 104. The interface
+// of the 0.5.7 build from 2026-12-02 has IDs 0 to 822; all of them keep their order and types.
+static constexpr endpoint_ref_t migrate_v057_endpoint(endpoint_ref_t ref, uint32_t target_interface) {
+    if (target_interface == 0xd09ea721 && ref.json_crc == 0x653d &&
+        ref.endpoint_id > 0 && ref.endpoint_id <= 822) {
+        ref.json_crc = target_interface >> 16;
+        if (ref.endpoint_id >= 104) {
+            ++ref.endpoint_id;
+        }
+    }
+    return ref;
+}
+
+static_assert(migrate_v057_endpoint({0x653d, 103}, 0xd09ea721).endpoint_id == 103);
+static_assert(migrate_v057_endpoint({0x653d, 104}, 0xd09ea721).endpoint_id == 105);
+static_assert(migrate_v057_endpoint({0x653d, 822}, 0xd09ea721).endpoint_id == 823);
+static_assert(migrate_v057_endpoint({0x653d, 823}, 0xd09ea721).json_crc == 0x653d);
+
 static bool config_write_all() {
     bool success = board_write_config() &&
            config_manager.write(&odrv.config_) &&
@@ -145,6 +164,11 @@ static void config_clear_all() {
 }
 
 static bool config_apply_all() {
+    const auto& controller = axes[0].controller_.config_;
+    const bool use_aux_encoder = odrv.config_.enable_axis1_encoder || controller.load_encoder_axis == 1 ||
+        (controller.input_mode == Controller::INPUT_MODE_MIRROR && controller.axis_to_mirror == 1);
+    odrv.encoder_axis_count_ = use_aux_encoder ? AXIS_COUNT : POWER_AXIS_COUNT;
+
     bool success = odrv.can_.apply_config();
     for (size_t i = 0; (i < AXIS_COUNT) && success; ++i) {
         success = encoders[i].apply_config(motors[i].config_.motor_type)
@@ -167,7 +191,8 @@ bool ODrive::save_configuration(void) {
     bool success;
 
     CRITICAL_SECTION() {
-        bool any_armed = std::any_of(axes.begin(), axes.end(),
+        const auto powered = power_axes();
+        bool any_armed = std::any_of(powered.begin(), powered.end(),
             [](auto& axis){ return axis.motor_.is_armed_; });
         if (any_armed) {
             return false;
@@ -220,8 +245,10 @@ void ODrive::enter_dfu_mode() {
 }
 
 bool ODrive::any_error() {
+    const auto powered = power_axes();
     return error_ != ODrive::ERROR_NONE
-        || std::any_of(axes.begin(), axes.end(), [](Axis& axis){
+        || (encoder_axis_count_ > POWER_AXIS_COUNT && encoders[1].error_ != Encoder::ERROR_NONE)
+        || std::any_of(powered.begin(), powered.end(), [](Axis& axis){
             return axis.error_ != Axis::ERROR_NONE
                 || axis.motor_.error_ != Motor::ERROR_NONE
                 || axis.sensorless_estimator_.error_ != SensorlessEstimator::ERROR_NONE
@@ -231,9 +258,9 @@ bool ODrive::any_error() {
 }
 
 uint64_t ODrive::get_drv_fault() {
-#if AXIS_COUNT == 1
+#if POWER_AXIS_COUNT == 1
     return motors[0].gate_driver_.get_error();
-#elif AXIS_COUNT == 2
+#elif POWER_AXIS_COUNT == 2
     return (uint64_t)motors[0].gate_driver_.get_error() | ((uint64_t)motors[1].gate_driver_.get_error() << 32ULL);
 #else
     #error "not supported"
@@ -258,7 +285,7 @@ void ODrive::clear_errors() {
 extern "C" {
 
 void vApplicationStackOverflowHook(xTaskHandle *pxTask, signed portCHAR *pcTaskName) {
-    for(auto& axis: axes){
+    for (auto& axis : power_axes()) {
         axis.motor_.disarm();
     }
     safety_critical_disarm_brake_resistor();
@@ -270,9 +297,14 @@ void vApplicationIdleHook(void) {
         odrv.system_stats_.uptime = xTaskGetTickCount();
         odrv.system_stats_.min_heap_space = xPortGetMinimumEverFreeHeapSize();
 
-        uint32_t min_stack_space[AXIS_COUNT];
-        std::transform(axes.begin(), axes.end(), std::begin(min_stack_space), [](auto& axis) { return uxTaskGetStackHighWaterMark(axis.thread_id_) * sizeof(StackType_t); });
-        odrv.system_stats_.max_stack_usage_axis = axes[0].stack_size_ - *std::min_element(std::begin(min_stack_space), std::end(min_stack_space));
+        uint32_t max_axis_stack_usage = 0;
+        for (auto& axis : power_axes()) {
+            if (axis.thread_id_) {
+                uint32_t remaining = uxTaskGetStackHighWaterMark(axis.thread_id_) * sizeof(StackType_t);
+                max_axis_stack_usage = std::max(max_axis_stack_usage, axis.stack_size_ - remaining);
+            }
+        }
+        odrv.system_stats_.max_stack_usage_axis = max_axis_stack_usage;
         odrv.system_stats_.max_stack_usage_usb = stack_size_usb_thread - uxTaskGetStackHighWaterMark(usb_thread) * sizeof(StackType_t);
         odrv.system_stats_.max_stack_usage_uart = stack_size_uart_thread - uxTaskGetStackHighWaterMark(uart_thread) * sizeof(StackType_t);
         odrv.system_stats_.max_stack_usage_startup = stack_size_default_task - uxTaskGetStackHighWaterMark(defaultTaskHandle) * sizeof(StackType_t);
@@ -320,7 +352,7 @@ void ODrive::do_fast_checks() {
 void ODrive::disarm_with_error(Error error) {
     CRITICAL_SECTION() {
         error_ |= error; // The disarm snapshot must include the originating system fault.
-        for (auto& axis: axes) {
+        for (auto& axis : power_axes()) {
             axis.motor_.disarm_with_error(Motor::ERROR_SYSTEM_LEVEL);
         }
         safety_critical_disarm_brake_resistor();
@@ -349,7 +381,7 @@ void ODrive::sampling_cb() {
     n_evt_sampling_++;
 
     MEASURE_TIME(task_times_.sampling) {
-        for (auto& axis: axes) {
+        for (auto& axis : encoder_axes()) {
             axis.encoder_.sample_now();
         }
     }
@@ -381,16 +413,11 @@ void ODrive::control_loop_cb(uint32_t timestamp) {
         // this safety check doesn't work.
         // TODO: maybe we should add a check to output ports that prevents
         // double-setting the value.
-        for (auto& axis: axes) {
+        for (auto& axis : power_axes()) {
             axis.acim_estimator_.slip_vel_.reset();
             axis.acim_estimator_.stator_phase_vel_.reset();
             axis.acim_estimator_.stator_phase_.reset();
             axis.controller_.torque_output_.reset();
-            axis.encoder_.phase_.reset();
-            axis.encoder_.phase_vel_.reset();
-            axis.encoder_.pos_estimate_.reset();
-            axis.encoder_.vel_estimate_.reset();
-            axis.encoder_.pos_circular_.reset();
             axis.motor_.Vdq_setpoint_.reset();
             axis.motor_.Idq_setpoint_.reset();
             axis.open_loop_controller_.Idq_setpoint_.reset();
@@ -403,11 +430,19 @@ void ODrive::control_loop_cb(uint32_t timestamp) {
             axis.sensorless_estimator_.vel_estimate_.reset();
         }
 
+        for (auto& axis : encoder_axes()) {
+            axis.encoder_.phase_.reset();
+            axis.encoder_.phase_vel_.reset();
+            axis.encoder_.pos_estimate_.reset();
+            axis.encoder_.vel_estimate_.reset();
+            axis.encoder_.pos_circular_.reset();
+        }
+
         uart_poll();
         odrv.oscilloscope_.update();
     }
 
-    for (auto& axis : axes) {
+    for (auto& axis : power_axes()) {
         MEASURE_TIME(axis.task_times_.endstop_update) {
             axis.min_endstop_.update();
             axis.max_endstop_.update();
@@ -415,7 +450,7 @@ void ODrive::control_loop_cb(uint32_t timestamp) {
     }
 
     MEASURE_TIME(task_times_.control_loop_checks) {
-        for (auto& axis: axes) {
+        for (auto& axis : power_axes()) {
             // look for errors at axis level and also all subcomponents
             bool checks_ok = axis.do_checks(timestamp);
 
@@ -428,21 +463,22 @@ void ODrive::control_loop_cb(uint32_t timestamp) {
         }
     }
 
-    for (auto& axis: axes) {
+    for (auto& axis : power_axes()) {
         // Sub-components should use set_error which will propegate to this error_
         MEASURE_TIME(axis.task_times_.thermistor_update) {
             axis.motor_.fet_thermistor_.update();
             axis.motor_.motor_thermistor_.update();
         }
-
-        MEASURE_TIME(axis.task_times_.encoder_update)
-            axis.encoder_.update();
     }
 
-    // Controller of either axis might use the encoder estimate of the other
-    // axis so we process both encoders before we continue.
+    // A load or mirror encoder must publish this iteration's estimates before the controller runs.
+    for (auto& axis : encoder_axes()) {
+        MEASURE_TIME(axis.task_times_.encoder_update) {
+            axis.encoder_.update();
+        }
+    }
 
-    for (auto& axis: axes) {
+    for (auto& axis : power_axes()) {
         MEASURE_TIME(axis.task_times_.sensorless_estimator_update)
             axis.sensorless_estimator_.update();
 
@@ -463,7 +499,7 @@ void ODrive::control_loop_cb(uint32_t timestamp) {
     }
 
     // Tell the axis threads that the control loop has finished
-    for (auto& axis: axes) {
+    for (auto& axis : power_axes()) {
         if (axis.thread_id_) {
             osSignalSet(axis.thread_id_, 0x0001);
         }
@@ -539,27 +575,20 @@ static void rtos_main(void*) {
     // must happen after communication is initialized
     pwm0_input.init();
 
-    // Set up the CS pins for absolute encoders (TODO: move to GPIO init switch statement)
-    for(auto& axis : axes){
-        if(axis.encoder_.config_.mode & Encoder::MODE_FLAG_ABS){
+    // A fitted but idle SPI encoder must also release MISO before the gate driver uses the bus.
+    for (auto& axis : axes) {
+        if (axis.encoder_.config_.mode & Encoder::MODE_FLAG_ABS) {
             axis.encoder_.abs_spi_cs_pin_init();
         }
     }
 
-    // Try to initialized gate drivers for fault-free startup.
-    // If this does not succeed, a fault will be raised and the idle loop will
-    // periodically attempt to reinit the gate driver.
-    /*for(auto& axis: axes){
+    for (auto& axis : power_axes()) {
         axis.motor_.setup();
-    }*/
-    axes[0].motor_.setup();
-
-    for(auto& axis: axes){
-        axis.encoder_.setup();
+        axis.acim_estimator_.idq_src_.connect_to(&axis.motor_.Idq_setpoint_);
     }
 
-    for(auto& axis: axes){
-        axis.acim_estimator_.idq_src_.connect_to(&axis.motor_.Idq_setpoint_);
+    for (auto& axis : odrv.encoder_axes()) {
+        axis.encoder_.setup();
     }
 
     // Start PWM and enable adc interrupts/callbacks
@@ -575,15 +604,9 @@ static void rtos_main(void*) {
         osDelay(1);
     }
 
-    for (auto& axis: axes) {
+    for (auto& axis : power_axes()) {
         axis.sensorless_estimator_.error_ &= ~SensorlessEstimator::ERROR_UNKNOWN_CURRENT_MEASUREMENT;
-    }
-
-    // Start state machine threads. Each thread will go through various calibration
-    // procedures and then run the actual controller loops.
-    // TODO: generalize for AXIS_COUNT != 2
-    for (size_t i = 0; i < AXIS_COUNT; ++i) {
-        axes[i].start_thread();
+        axis.start_thread();
     }
 
     odrv.system_stats_.fully_booted = true;
@@ -681,6 +704,18 @@ extern "C" int main(void) {
     bool success = config_manager.start_load()
             && config_read_all()
             && config_manager.finish_load(&config_size, &stored_config_version);
+    if (success && stored_config_version == strict_watchdog_config_version) {
+        for (auto& mapping : odrv.config_.pwm_mappings) {
+            mapping.endpoint = migrate_v057_endpoint(mapping.endpoint, fibre::json_version_id_);
+        }
+        for (auto& mapping : odrv.config_.analog_mappings) {
+            mapping.endpoint = migrate_v057_endpoint(mapping.endpoint, fibre::json_version_id_);
+        }
+    }
+    if (success && stored_config_version <= strict_watchdog_config_version) {
+        // This byte was padding in 0.5.6/0.5.7. A saved load encoder still enables itself below.
+        odrv.config_.enable_axis1_encoder = false;
+    }
     if (success && stored_config_version == legacy_config_version) {
         // v1 stored padding in place of this flag. Preserve its CAN watchdog behavior.
         for (auto& axis : axes) {
@@ -836,6 +871,14 @@ extern "C" int main(void) {
         }
 
         HAL_GPIO_Init(get_gpio(i).port_, &GPIO_InitStruct);
+    }
+
+    // A configured brake on an idle slot still needs its engaged level once at boot.
+    for (size_t i = POWER_AXIS_COUNT; i < AXIS_COUNT; ++i) {
+        auto& brake = axes[i].mechanical_brake_;
+        if (brake.config_.gpio_num < GPIO_COUNT) {
+            brake.engage();
+        }
     }
 
     // Init usb irq binary semaphore, and start with no tokens by removing the starting one.

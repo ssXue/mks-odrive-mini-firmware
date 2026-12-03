@@ -221,10 +221,13 @@ bool Controller::update() {
             pos_setpoint_ += current_meas_period * vel_setpoint_; // Delta pos
         } break;
         case INPUT_MODE_MIRROR: {
-            if (config_.axis_to_mirror < AXIS_COUNT) {
+            if (config_.axis_to_mirror < odrv.encoder_axis_count_) {
                 std::optional<float> other_pos = axes[config_.axis_to_mirror].encoder_.pos_estimate_.present();
                 std::optional<float> other_vel = axes[config_.axis_to_mirror].encoder_.vel_estimate_.present();
-                std::optional<float> other_torque = axes[config_.axis_to_mirror].controller_.torque_output_.present();
+                // An encoder-only source contributes position and speed, with zero torque.
+                std::optional<float> other_torque = config_.axis_to_mirror < POWER_AXIS_COUNT
+                    ? axes[config_.axis_to_mirror].controller_.torque_output_.present()
+                    : std::optional<float>{0.0f};
 
                 if (!other_pos.has_value() || !other_vel.has_value() || !other_torque.has_value()) {
                     set_error(ERROR_INVALID_ESTIMATE);

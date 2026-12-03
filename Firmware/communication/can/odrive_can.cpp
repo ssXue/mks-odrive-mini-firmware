@@ -6,6 +6,9 @@
 #include "freertos_vars.h"
 #include "utils.hpp"
 
+// bxCAN shares 28 filter banks between CAN1 and CAN2 on the STM32F405.
+static constexpr uint32_t first_can2_filter_bank = 14;
+
 // Safer context handling via maps instead of arrays
 // #include <unordered_map>
 // std::unordered_map<CAN_HandleTypeDef *, ODriveCAN *> ctxMap;
@@ -158,13 +161,6 @@ bool ODriveCAN::subscribe(const MsgIdFilterSpecs& filter, on_can_message_cb_t ca
         return false; // all subscription slots in use
     }
 
-    it->callback = callback;
-    it->ctx = ctx;
-    it->fifo = CAN_RX_FIFO0; // TODO: make customizable
-    if (handle) {
-        *handle = &*it;
-    }
-
     bool is_extended = filter.id.index() == 1;
     uint32_t id = is_extended ?
                   ((std::get<1>(filter.id) << 3) | (1 << 2)) :
@@ -172,10 +168,11 @@ bool ODriveCAN::subscribe(const MsgIdFilterSpecs& filter, on_can_message_cb_t ca
     uint32_t mask = (is_extended ? (filter.mask << 3) : (filter.mask << 21))
                   | (1 << 2); // care about the is_extended bit
 
-    CAN_FilterTypeDef hal_filter;
+    CAN_FilterTypeDef hal_filter = {};
     hal_filter.FilterActivation = ENABLE;
     hal_filter.FilterBank = &*it - &subscriptions_[0];
-    hal_filter.FilterFIFOAssignment = it->fifo;
+    hal_filter.FilterFIFOAssignment = CAN_FILTER_FIFO0;
+    hal_filter.SlaveStartFilterBank = first_can2_filter_bank;
     hal_filter.FilterIdHigh = (id >> 16) & 0xffff;
     hal_filter.FilterIdLow = id & 0xffff;
     hal_filter.FilterMaskIdHigh = (mask >> 16) & 0xffff;
@@ -186,6 +183,12 @@ bool ODriveCAN::subscribe(const MsgIdFilterSpecs& filter, on_can_message_cb_t ca
     if (HAL_CAN_ConfigFilter(handle_, &hal_filter) != HAL_OK) {
         return false;
     }
+    it->callback = callback;
+    it->ctx = ctx;
+    it->fifo = CAN_RX_FIFO0;
+    if (handle) {
+        *handle = &*it;
+    }
     return true;
 }
 
@@ -194,15 +197,21 @@ bool ODriveCAN::unsubscribe(CanSubscription* handle) {
     if (subscription < subscriptions_.begin() || subscription >= subscriptions_.end()) {
         return false;
     }
-    if (subscription->fifo != kCanFifoNone) {
+    if (subscription->fifo == kCanFifoNone) {
         return false; // not in use
     }
 
-    subscription->fifo = kCanFifoNone;
-
     CAN_FilterTypeDef hal_filter = {};
     hal_filter.FilterActivation = DISABLE;
-    return HAL_CAN_ConfigFilter(handle_, &hal_filter) == HAL_OK;
+    hal_filter.FilterBank = subscription - subscriptions_.begin();
+    hal_filter.FilterFIFOAssignment = subscription->fifo;
+    hal_filter.FilterScale = CAN_FILTERSCALE_32BIT;
+    hal_filter.SlaveStartFilterBank = first_can2_filter_bank;
+    if (HAL_CAN_ConfigFilter(handle_, &hal_filter) != HAL_OK) {
+        return false;
+    }
+    *subscription = {};
+    return true;
 }
 
 void HAL_CAN_TxMailbox0CompleteCallback(CAN_HandleTypeDef *hcan) {

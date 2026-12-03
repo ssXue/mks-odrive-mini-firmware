@@ -137,7 +137,7 @@ void AsciiProtocol::cmd_set_position(char * pStr, bool use_checksum) {
     int numscan = sscanf(pStr, "p %u %f %f %f", &motor_number, &pos_setpoint, &vel_feed_forward, &torque_feed_forward);
     if (numscan < 2) {
         respond(use_checksum, "invalid command format");
-    } else if (motor_number >= AXIS_COUNT) {
+    } else if (motor_number >= POWER_AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
         Axis& axis = axes[motor_number];
@@ -163,7 +163,7 @@ void AsciiProtocol::cmd_set_position_wl(char * pStr, bool use_checksum) {
     int numscan = sscanf(pStr, "q %u %f %f %f", &motor_number, &pos_setpoint, &vel_limit, &torque_lim);
     if (numscan < 2) {
         respond(use_checksum, "invalid command format");
-    } else if (motor_number >= AXIS_COUNT) {
+    } else if (motor_number >= POWER_AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
         Axis& axis = axes[motor_number];
@@ -188,7 +188,7 @@ void AsciiProtocol::cmd_set_velocity(char * pStr, bool use_checksum) {
     int numscan = sscanf(pStr, "v %u %f %f", &motor_number, &vel_setpoint, &torque_feed_forward);
     if (numscan < 2) {
         respond(use_checksum, "invalid command format");
-    } else if (motor_number >= AXIS_COUNT) {
+    } else if (motor_number >= POWER_AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
         Axis& axis = axes[motor_number];
@@ -210,7 +210,7 @@ void AsciiProtocol::cmd_set_torque(char * pStr, bool use_checksum) {
 
     if (sscanf(pStr, "c %u %f", &motor_number, &torque_setpoint) < 2) {
         respond(use_checksum, "invalid command format");
-    } else if (motor_number >= AXIS_COUNT) {
+    } else if (motor_number >= POWER_AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
         Axis& axis = axes[motor_number];
@@ -233,7 +233,7 @@ void AsciiProtocol::cmd_encoder(char * pStr, bool use_checksum) {
 
         if (sscanf(pStr, "l %u %i", &motor_number, &encoder_count) < 2) {
             respond(use_checksum, "invalid command format");
-        } else if (motor_number >= AXIS_COUNT) {
+        } else if (motor_number >= odrv.encoder_axis_count_) {
             respond(use_checksum, "invalid motor %u", motor_number);
         } else {
             Axis& axis = axes[motor_number];
@@ -256,7 +256,7 @@ void AsciiProtocol::cmd_set_trapezoid_trajectory(char* pStr, bool use_checksum) 
 
     if (sscanf(pStr, "t %u %f", &motor_number, &goal_point) < 2) {
         respond(use_checksum, "invalid command format");
-    } else if (motor_number >= AXIS_COUNT) {
+    } else if (motor_number >= POWER_AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
         Axis& axis = axes[motor_number];
@@ -277,7 +277,7 @@ void AsciiProtocol::cmd_get_feedback(char * pStr, bool use_checksum) {
 
     if (sscanf(pStr, "f %u", &motor_number) < 1) {
         respond(use_checksum, "invalid command format");
-    } else if (motor_number >= AXIS_COUNT) {
+    } else if (motor_number >= odrv.encoder_axis_count_) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
         Axis& axis = axes[motor_number];
@@ -393,7 +393,7 @@ void AsciiProtocol::cmd_update_axis_wdg(char * pStr, bool use_checksum) {
 
     if (sscanf(pStr, "u %u", &motor_number) < 1) {
         respond(use_checksum, "invalid command format");
-    } else if (motor_number >= AXIS_COUNT) {
+    } else if (motor_number >= POWER_AXIS_COUNT) {
         respond(use_checksum, "invalid motor %u", motor_number);
     } else {
         axes[motor_number].watchdog_feed();

@@ -27,7 +27,8 @@
 // IMPORTANT: if you change, reorder or otherwise modify any of the fields in
 // the config structs without changing its total length, make sure to increment this number:
 static constexpr uint16_t legacy_config_version = 0x0001;
-static constexpr uint16_t config_version = 0x0002;
+static constexpr uint16_t strict_watchdog_config_version = 0x0002;
+static constexpr uint16_t config_version = 0x0003;
 
 /* Private variables ---------------------------------------------------------*/
 /* Private function prototypes -----------------------------------------------*/
@@ -63,7 +64,6 @@ public:
         }
         load_offset = 0;
         load_crc16 = CONFIG_CRC16_INIT ^ config_version;
-        legacy_load_crc16 = CONFIG_CRC16_INIT ^ legacy_config_version;
         load_state = kLoadStateInProgress;
         return true;
     }
@@ -82,7 +82,6 @@ public:
         if (NVM_read(load_offset, (uint8_t *)val, size) != 0)
             return (load_state = kLoadStateFailed), false;
         load_crc16 = calc_crc16<CONFIG_CRC16_POLYNOMIAL>(load_crc16, (uint8_t *)val, size);
-        legacy_load_crc16 = calc_crc16<CONFIG_CRC16_POLYNOMIAL>(legacy_load_crc16, (uint8_t *)val, size);
         load_offset += size;
         return true;
     }
@@ -103,13 +102,26 @@ public:
             return (load_state = kLoadStateFailed), false;
         }
         load_state = kLoadStateIdle;
-        if (crc16_loaded == load_crc16) {
-            *version = config_version;
-        } else if (crc16_loaded == legacy_load_crc16) {
-            *version = legacy_config_version;
-        } else {
+        uint16_t delta = crc16_loaded ^ load_crc16;
+        if (delta) {
+            // The payload cancels in the XOR of two CRCs over the same bytes.
+            // Undo one zero-bit CRC step per payload bit to recover the seed difference.
+            static_assert(CONFIG_CRC16_POLYNOMIAL & 1, "The low bit must identify a polynomial reduction");
+            for (size_t i = 0; i < load_offset; ++i) {
+                for (unsigned bit = 0; bit < 8; ++bit) {
+                    if (delta & 1) {
+                        delta = ((delta ^ CONFIG_CRC16_POLYNOMIAL) >> 1) | 0x8000;
+                    } else {
+                        delta >>= 1;
+                    }
+                }
+            }
+        }
+        const uint16_t stored_version = config_version ^ delta;
+        if (stored_version < legacy_config_version || stored_version > config_version) {
             return false;
         }
+        *version = stored_version;
         return true;
     }
 
@@ -189,7 +201,6 @@ public:
     } load_state = kLoadStateIdle;
     size_t load_offset;
     uint16_t load_crc16;
-    uint16_t legacy_load_crc16;
 
     enum {
         kStoreStateIdle = 0,

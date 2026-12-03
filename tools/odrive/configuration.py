@@ -61,6 +61,18 @@ _LEGACY_CAN_FIELDS = {
 }
 
 
+def _complete_old_board_config(obj, data):
+    if not isinstance(data, dict):
+        return False
+    for name, member, is_property in _members(obj):
+        if is_property:
+            if name != 'enable_axis1_encoder' and hasattr(member, 'exchange') and name not in data:
+                return False
+        elif not _complete_old_board_config(member, data.get(name)):
+            return False
+    return True
+
+
 def _restore_fields(obj, data, path=()):
     if not isinstance(data, dict):
         raise ValueError("Expected a configuration object at " + '.'.join(path))
@@ -68,6 +80,9 @@ def _restore_fields(obj, data, path=()):
             and _LEGACY_CAN_FIELDS.issubset(data) and 'strict_watchdog' not in data
             and hasattr(obj, '_strict_watchdog_property')):
         data = dict(data, strict_watchdog=False)
+    if (path == ('config',) and 'enable_axis1_encoder' not in data
+            and hasattr(obj, '_enable_axis1_encoder_property') and _complete_old_board_config(obj, data)):
+        data = dict(data, enable_axis1_encoder=False)
 
     for key, value in data.items():
         field_path = path + (key,)

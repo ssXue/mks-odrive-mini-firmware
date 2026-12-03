@@ -298,7 +298,9 @@ bool board_init() {
     MX_TIM1_Init();
     MX_TIM8_Init();
     MX_TIM3_Init();
-    MX_TIM4_Init();
+    if (odrv.encoder_axis_count_ > 1) {
+        MX_TIM4_Init();
+    }
     MX_SPI3_Init();
     MX_ADC3_Init();
     MX_TIM2_Init();
@@ -415,12 +417,28 @@ void start_timers() {
     }
 }
 
-static bool fetch_and_reset_adcs(
-        std::optional<Iph_ABC_t>* current0,
-        std::optional<Iph_ABC_t>* current1) {
+using PhaseCurrentSamples = std::array<std::optional<Iph_ABC_t>, POWER_AXIS_COUNT>;
+
+static bool fetch_and_reset_adcs(PhaseCurrentSamples& currents, bool wait_for_regular = false) {
+    // The TIM8-triggered regular conversions mark the sample boundary even on
+    // the MINI, where only the TIM1-triggered injected phase currents are used.
+    uint32_t phase_flags = ADC2->SR & ADC3->SR;
+    if (wait_for_regular && !(phase_flags & ADC_SR_EOC)) {
+        // TIM8 triggers the ADC and the sampling IRQ at the same edge. The
+        // single-axis path can reach this point during the 15 ADC clocks
+        // (21 MHz) of the conversion. Allow up to 2 us for its EOC.
+        const uint32_t start = sample_TIM13();
+        while (!(phase_flags & ADC_SR_EOC)) {
+            const uint32_t now = sample_TIM13();
+            const uint32_t elapsed = now >= start ? now - start : CONTROL_TIMER_PERIOD_TICKS - start + now;
+            phase_flags = ADC2->SR & ADC3->SR;
+            if (elapsed >= 2 * (TIM_1_8_CLOCK_HZ / 1000000)) {
+                break;
+            }
+        }
+    }
     bool all_adcs_done = (ADC1->SR & ADC_SR_JEOC) == ADC_SR_JEOC
-        && (ADC2->SR & (ADC_SR_EOC | ADC_SR_JEOC)) == (ADC_SR_EOC | ADC_SR_JEOC)
-        && (ADC3->SR & (ADC_SR_EOC | ADC_SR_JEOC)) == (ADC_SR_EOC | ADC_SR_JEOC);
+        && (phase_flags & (ADC_SR_EOC | ADC_SR_JEOC)) == (ADC_SR_EOC | ADC_SR_JEOC);
     if (!all_adcs_done) {
         return false;
     }
@@ -431,15 +449,17 @@ static bool fetch_and_reset_adcs(
         std::optional<float> phB = motors[0].phase_current_from_adcval(ADC2->JDR1);
         std::optional<float> phC = motors[0].phase_current_from_adcval(ADC3->JDR1);
         if (phB.has_value() && phC.has_value()) {
-            *current0 = {-*phB - *phC, *phB, *phC};
+            currents[0] = {-*phB - *phC, *phB, *phC};
         }
     }
 
-    if (m1_gate_driver.is_ready()) {
-        std::optional<float> phB = motors[1].phase_current_from_adcval(ADC2->DR);
-        std::optional<float> phC = motors[1].phase_current_from_adcval(ADC3->DR);
-        if (phB.has_value() && phC.has_value()) {
-            *current1 = {-*phB - *phC, *phB, *phC};
+    if constexpr (POWER_AXIS_COUNT > 1) {
+        if (m1_gate_driver.is_ready()) {
+            std::optional<float> phB = motors[1].phase_current_from_adcval(ADC2->DR);
+            std::optional<float> phC = motors[1].phase_current_from_adcval(ADC3->DR);
+            if (phB.has_value() && phC.has_value()) {
+                currents[1] = {-*phB - *phC, *phB, *phC};
+            }
         }
     }
     
@@ -448,6 +468,12 @@ static bool fetch_and_reset_adcs(
     ADC3->SR = ~(ADC_SR_EOC | ADC_SR_JEOC | ADC_SR_OVR);
 
     return true;
+}
+
+static void disarm_power_axes(Motor::Error error) {
+    for (size_t i = 0; i < POWER_AXIS_COUNT; ++i) {
+        motors[i].disarm_with_error(error);
+    }
 }
 
 extern "C" {
@@ -497,8 +523,7 @@ void TIM8_UP_TIM13_IRQHandler(void) {
 
     bool timer_update_missed = (counting_down_ == counting_down);
     if (timer_update_missed) {
-        motors[0].disarm_with_error(Motor::ERROR_TIMER_UPDATE_MISSED);
-        motors[1].disarm_with_error(Motor::ERROR_TIMER_UPDATE_MISSED);
+        disarm_power_axes(Motor::ERROR_TIMER_UPDATE_MISSED);
         return;
     }
     counting_down_ = counting_down;
@@ -515,13 +540,10 @@ void TIM8_UP_TIM13_IRQHandler(void) {
         // Tentatively reset all PWM outputs to 50% duty cycles. If the control
         // loop handler finishes in time then these values will be overridden
         // before they go into effect.
-        TIM1->CCR1 =
-        TIM1->CCR2 =
-        TIM1->CCR3 =
-        TIM8->CCR1 =
-        TIM8->CCR2 =
-        TIM8->CCR3 =
-            TIM_1_8_PERIOD_CLOCKS / 2;
+        TIM1->CCR1 = TIM1->CCR2 = TIM1->CCR3 = TIM_1_8_PERIOD_CLOCKS / 2;
+        if constexpr (POWER_AXIS_COUNT > 1) {
+            TIM8->CCR1 = TIM8->CCR2 = TIM8->CCR3 = TIM_1_8_PERIOD_CLOCKS / 2;
+        }
     }
 }
 
@@ -530,12 +552,10 @@ void ControlLoop_IRQHandler(void) {
     uint32_t timestamp = timestamp_;
 
     // Ensure that all the ADCs are done
-    std::optional<Iph_ABC_t> current0;
-    std::optional<Iph_ABC_t> current1;
+    PhaseCurrentSamples currents{};
 
-    if (!fetch_and_reset_adcs(&current0, &current1)) {
-        motors[0].disarm_with_error(Motor::ERROR_BAD_TIMING);
-        motors[1].disarm_with_error(Motor::ERROR_BAD_TIMING);
+    if (!fetch_and_reset_adcs(currents, POWER_AXIS_COUNT == 1)) {
+        disarm_power_axes(Motor::ERROR_BAD_TIMING);
     }
 
     // If the motor FETs are not switching then we can't measure the current
@@ -543,41 +563,39 @@ void ControlLoop_IRQHandler(void) {
     // So for now we guess the current to be 0 (this is not correct shortly after
     // disarming and when the motor spins fast in idle). Passing an invalid
     // current reading would create problems with starting FOC.
-    if (!(TIM1->BDTR & TIM_BDTR_MOE_Msk)) {
-        current0 = {0.0f, 0.0f};
+    const uint32_t sample_times[] = {timestamp - TIM1_INIT_COUNT, timestamp};
+    for (size_t i = 0; i < POWER_AXIS_COUNT; ++i) {
+        if (!(motors[i].timer_->Instance->BDTR & TIM_BDTR_MOE_Msk)) {
+            currents[i] = {0.0f, 0.0f, 0.0f};
+        }
+        motors[i].current_meas_cb(sample_times[i], currents[i]);
     }
-    if (!(TIM8->BDTR & TIM_BDTR_MOE_Msk)) {
-        current1 = {0.0f, 0.0f};
-    }
-
-    motors[0].current_meas_cb(timestamp - TIM1_INIT_COUNT, current0);
-    motors[1].current_meas_cb(timestamp, current1);
 
     odrv.control_loop_cb(timestamp);
 
-    // By this time the ADCs for both M0 and M1 should have fired again. But
-    // let's wait for them just to be sure.
+    // Wait for the next TIM8 conversion before fetching the zero-vector sample.
     MEASURE_TIME(odrv.task_times_.dc_calib_wait) {
         while (!(ADC2->SR & ADC_SR_EOC));
     }
 
-    if (!fetch_and_reset_adcs(&current0, &current1)) {
-        motors[0].disarm_with_error(Motor::ERROR_BAD_TIMING);
-        motors[1].disarm_with_error(Motor::ERROR_BAD_TIMING);
+    PhaseCurrentSamples dc_samples{};
+    if (!fetch_and_reset_adcs(dc_samples)) {
+        disarm_power_axes(Motor::ERROR_BAD_TIMING);
     }
 
-    motors[0].dc_calib_cb(timestamp + TIM_1_8_PERIOD_CLOCKS * (TIM_1_8_RCR + 1) - TIM1_INIT_COUNT, current0);
-    motors[1].dc_calib_cb(timestamp + TIM_1_8_PERIOD_CLOCKS * (TIM_1_8_RCR + 1), current1);
-
-    motors[0].pwm_update_cb(timestamp + 3 * TIM_1_8_PERIOD_CLOCKS * (TIM_1_8_RCR + 1) - TIM1_INIT_COUNT);
-    motors[1].pwm_update_cb(timestamp + 3 * TIM_1_8_PERIOD_CLOCKS * (TIM_1_8_RCR + 1));
+    constexpr uint32_t half_period = TIM_1_8_PERIOD_CLOCKS * (TIM_1_8_RCR + 1);
+    for (size_t i = 0; i < POWER_AXIS_COUNT; ++i) {
+        motors[i].dc_calib_cb(sample_times[i] + half_period, dc_samples[i]);
+    }
+    for (size_t i = 0; i < POWER_AXIS_COUNT; ++i) {
+        motors[i].pwm_update_cb(sample_times[i] + 3 * half_period);
+    }
 
     // If we did everything right, the TIM8 update handler should have been
     // called exactly once between the start of this function and now.
 
-    if (timestamp_ != timestamp + TIM_1_8_PERIOD_CLOCKS * (TIM_1_8_RCR + 1)) {
-        motors[0].disarm_with_error(Motor::ERROR_CONTROL_DEADLINE_MISSED);
-        motors[1].disarm_with_error(Motor::ERROR_CONTROL_DEADLINE_MISSED);
+    if (timestamp_ != timestamp + half_period) {
+        disarm_power_axes(Motor::ERROR_CONTROL_DEADLINE_MISSED);
     }
 
     odrv.task_timers_armed_ = odrv.task_timers_armed_ && !TaskTimer::enabled;

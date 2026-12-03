@@ -21,6 +21,7 @@ void Endstop::update() {
 }
 
 bool Endstop::apply_config() {
+    config_.parent = this;
     debounceTimer_.reset();
     if (config_.enabled) {
         debounceTimer_.start();

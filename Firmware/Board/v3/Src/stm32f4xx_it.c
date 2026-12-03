@@ -39,6 +39,7 @@
 
 /* USER CODE BEGIN 0 */
 #include <Drivers/STM32/stm32_system.h>
+#include "freertos_vars.h"
 /* USER CODE END 0 */
 
 /* External variables --------------------------------------------------------*/
@@ -350,7 +351,10 @@ void CAN1_SCE_IRQHandler(void)
   /* USER CODE END CAN1_SCE_IRQn 0 */
   HAL_CAN_IRQHandler(&hcan1);
   /* USER CODE BEGIN CAN1_SCE_IRQn 1 */
-
+  // CAN configuration changes also pend this IRQ from higher-priority callers.
+  if (sem_can) {
+    osSemaphoreRelease(sem_can);
+  }
   /* USER CODE END CAN1_SCE_IRQn 1 */
 }
 

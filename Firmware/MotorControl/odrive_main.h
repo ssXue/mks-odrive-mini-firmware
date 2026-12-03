@@ -79,6 +79,7 @@ struct BoardConfig_t {
     ODriveIntf::StreamProtocolType uart1_protocol = ODriveIntf::STREAM_PROTOCOL_TYPE_ASCII_AND_STDOUT;
     ODriveIntf::StreamProtocolType uart2_protocol = ODriveIntf::STREAM_PROTOCOL_TYPE_ASCII_AND_STDOUT;
     ODriveIntf::StreamProtocolType usb_cdc_protocol = ODriveIntf::STREAM_PROTOCOL_TYPE_ASCII_AND_STDOUT;
+    bool enable_axis1_encoder = false;
     float max_regen_current = 0.0f;
     float brake_resistance = DEFAULT_BRAKE_RESISTANCE;
     bool enable_brake_resistor = false;
@@ -156,6 +157,11 @@ inline ENUMTYPE operator ~ (ENUMTYPE a) { return static_cast<ENUMTYPE>(~static_c
 #include <oscilloscope.hpp>
 #include <communication/communication.h>
 #include <communication/can/odrive_can.hpp>
+#include <fibre/bufptr.hpp>
+
+inline fibre::generic_bufptr_t<Axis> power_axes() {
+    return {axes.data(), POWER_AXIS_COUNT};
+}
 
 // Defined in autogen/version.c based on git-derived version numbers
 extern "C" {
@@ -195,6 +201,10 @@ public:
     void control_loop_cb(uint32_t timestamp);
 
     Axis& get_axis(int num) { return axes[num]; }
+    // Latched before the sampling interrupt starts. A second encoder can supply
+    // feedback without a second motor, controller or RTOS task.
+    size_t encoder_axis_count_ = POWER_AXIS_COUNT;
+    fibre::generic_bufptr_t<Axis> encoder_axes() { return {axes.data(), encoder_axis_count_}; }
 
     uint32_t get_interrupt_status(int32_t irqn);
     uint32_t get_dma_status(uint8_t stream_num);

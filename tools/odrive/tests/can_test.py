@@ -51,7 +51,7 @@ def command(bus, node_id_, extended_id, cmd_name, **kwargs):
 
     fields = [((kwargs[n] / s) if f == 'f' else int(kwargs[n] / s)) for (n, f, s) in cmd_spec[1]]
     data = struct.pack(fmt, *fields)
-    msg = can.Message(arbitration_id=((node_id_ << 5) | cmd_id), extended_id=extended_id, data=data)
+    msg = can.Message(arbitration_id=((node_id_ << 5) | cmd_id), is_extended_id=extended_id, data=data)
     bus.send(msg)
 
 async def record_messages(bus, node_id, extended_id, cmd_name, timeout = 5.0):
@@ -90,7 +90,7 @@ async def request(bus, node_id, extended_id, cmd_name, timeout = 1.0):
 
     msg_generator = record_messages(bus, node_id, extended_id, cmd_name, timeout)
 
-    msg = can.Message(arbitration_id=((node_id << 5) | cmd_id), extended_id=extended_id, data=[], is_remote_frame=True)
+    msg = can.Message(arbitration_id=((node_id << 5) | cmd_id), is_extended_id=extended_id, data=[], is_remote_frame=True)
     bus.send(msg)
 
     async for msg in msg_generator:
@@ -137,15 +137,60 @@ class TestSimpleCAN():
         logger.debug('sending request...')
         test_assert_eq(my_req('get_vbus_voltage')['vbus_voltage'], odrive.handle.vbus_voltage, accuracy=0.01)
 
-        my_cmd('set_node_id', node_id=node_id+20)
-        time.sleep(0.1) # TODO: remove this hack (see note in firmware)
-        asyncio.run(request(canbus.handle, node_id+20, extended_id, 'get_vbus_voltage'))
-        test_assert_eq(axis.config.can.node_id, node_id+20)
+        def expect_quiet_node(quiet_id):
+            flush_rx()
+            canbus.handle.send(can.Message(arbitration_id=(quiet_id << 5) | 0x17,
+                                           is_extended_id=extended_id, is_remote_frame=True, dlc=8))
+            deadline = time.monotonic() + 0.25
+            while time.monotonic() < deadline:
+                msg = canbus.handle.recv(max(0, deadline - time.monotonic()))
+                if (msg is not None and not msg.is_remote_frame and
+                        msg.is_extended_id == extended_id and msg.arbitration_id >> 5 == quiet_id):
+                    raise TestFailed("Unexpected CAN data from node {}".format(quiet_id))
 
-        # Reset node ID to default value
-        command(canbus.handle, node_id+20, extended_id, 'set_node_id', node_id=node_id)
-        fence()
-        test_assert_eq(axis.config.can.node_id, node_id)
+        if odrive.yaml['board-version'] == "v3.6-56V":
+            aux = odrive.handle.axis1.config.can
+            previous = aux.node_id, aux.is_extended, aux.heartbeat_rate_ms, aux.encoder_rate_ms
+            try:
+                aux.node_id = node_id + 1
+                aux.is_extended = extended_id
+                aux.heartbeat_rate_ms = 10
+                aux.encoder_rate_ms = 10
+                expect_quiet_node(aux.node_id)
+            finally:
+                aux.node_id, aux.is_extended, aux.heartbeat_rate_ms, aux.encoder_rate_ms = previous
+
+        # Reconfigure a sleeping node over USB, then cycle through more distinct
+        # addresses than the hardware subscription table has slots.
+        cfg = axis.config.can
+        rates = {key: getattr(cfg, key) for key in dir(cfg) if key.endswith('_rate_ms')}
+        try:
+            for key in rates:
+                setattr(cfg, key, 0)
+            time.sleep(0.1)
+            flush_rx()
+            cfg.heartbeat_rate_ms = 10
+            heartbeats = asyncio.run(get_all(record_messages(
+                canbus.handle, node_id, extended_id, 'heartbeat', timeout=0.2)))
+            if len(heartbeats) < 2:
+                raise TestFailed("Enabling heartbeat over USB did not wake the idle CAN node")
+            cfg.heartbeat_rate_ms = 0
+            time.sleep(0.1)
+            current_id = node_id + 10
+            cfg.node_id = current_id
+            time.sleep(0.05)
+            asyncio.run(request(canbus.handle, current_id, extended_id, 'get_vbus_voltage'))
+            for next_id in [node_id + offset for offset in range(11, 21)] + [node_id]:
+                command(canbus.handle, current_id, extended_id, 'set_node_id', node_id=next_id)
+                time.sleep(0.05)
+                asyncio.run(request(canbus.handle, next_id, extended_id, 'get_vbus_voltage'))
+                test_assert_eq(cfg.node_id, next_id)
+                current_id = next_id
+            expect_quiet_node(node_id + 20)
+        finally:
+            for key, rate in rates.items():
+                setattr(cfg, key, rate)
+            cfg.node_id = node_id
 
         # Check that extended node IDs are not carelessly projected to 6-bit IDs
         extended_id = not extended_id
@@ -238,7 +283,7 @@ class TestSimpleCAN():
 
         def send_raw(name, data=b'', remote=False):
             arb_id = (node_id << 5) | command_set[name][0]
-            canbus.handle.send(can.Message(arbitration_id=arb_id, extended_id=extended_id,
+            canbus.handle.send(can.Message(arbitration_id=arb_id, is_extended_id=extended_id,
                                            is_remote_frame=remote, dlc=8 if remote else len(data), data=data))
 
         # Some clients pad the four-byte torque payload to eight bytes.

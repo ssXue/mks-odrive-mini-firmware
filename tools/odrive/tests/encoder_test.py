@@ -9,6 +9,73 @@ from fibre.utils import Logger
 from odrive.enums import *
 from test_runner import *
 
+def enable_aux_encoder(odrive):
+    config = odrive.handle.config
+    if hasattr(config, 'enable_axis1_encoder') and not config.enable_axis1_encoder:
+        config.enable_axis1_encoder = True
+        return True
+    return False
+
+
+class TestMiniAuxEncoder:
+    def get_test_cases(self, testrig: TestRig):
+        for odrive in testrig.get_components(ODriveComponent):
+            if odrive.yaml['board-version'] == 'v3.6-56V':
+                yield (odrive, None)
+
+    def run_test(self, odrive: ODriveComponent, logger: Logger):
+        # These checks need only USB and the incremental encoder timer at rest.
+        axis = odrive.handle.axis0
+        test_assert_eq(axis.current_state, AXIS_STATE_IDLE)
+        for flag in ('startup_motor_calibration', 'startup_encoder_index_search',
+                     'startup_encoder_offset_calibration', 'startup_homing', 'startup_closed_loop_control'):
+            test_assert_eq(getattr(axis.config, flag), False)
+        controller = axis.controller.config
+        previous = (odrive.handle.config.enable_axis1_encoder, controller.load_encoder_axis,
+                    controller.input_mode, controller.axis_to_mirror, odrive.handle.axis1.encoder.config.mode)
+
+        def select_encoder(enabled, load_axis, input_mode, mirror_axis, encoder_mode):
+            controller = odrive.handle.axis0.controller.config
+            controller.load_encoder_axis = load_axis
+            controller.input_mode = input_mode
+            controller.axis_to_mirror = mirror_axis
+            odrive.handle.config.enable_axis1_encoder = enabled
+            odrive.handle.axis1.encoder.config.mode = encoder_mode
+            odrive.save_config_and_reboot()
+
+        try:
+            # Default selectors, explicit monitoring, load feedback, mirror feedback.
+            for enabled, load_axis, mode, mirror_axis, sampled in (
+                (False, 0, INPUT_MODE_PASSTHROUGH, 255, False),
+                (True, 0, INPUT_MODE_PASSTHROUGH, 255, True),
+                (False, 1, INPUT_MODE_PASSTHROUGH, 255, True),
+                (False, 0, INPUT_MODE_MIRROR, 1, True),
+            ):
+                select_encoder(enabled, load_axis, mode, mirror_axis, ENCODER_MODE_INCREMENTAL)
+                aux = odrive.handle.axis1
+                motor = odrive.handle.axis0.motor
+                aux.task_times.encoder_update.max_length = 0
+                if not sampled:
+                    # A legacy Fibre client can still call this with TIM4 disabled.
+                    aux.encoder.set_linear_count(1234)
+                    test_assert_eq(aux.encoder.shadow_count, 0)
+                start = motor.n_evt_pwm_update
+                time.sleep(0.05)
+                test_assert_eq(motor.n_evt_pwm_update > start, True)
+                timing_errors = MOTOR_ERROR_BAD_TIMING | MOTOR_ERROR_TIMER_UPDATE_MISSED | MOTOR_ERROR_CONTROL_DEADLINE_MISSED
+                test_assert_eq(motor.error & timing_errors, 0)
+                test_assert_eq(aux.encoder.first_valid_sample_ms != 0xffffffff, sampled)
+                test_assert_eq(aux.task_times.encoder_update.max_length > 0, sampled)
+                test_assert_eq(aux.current_state, AXIS_STATE_IDLE)
+                test_assert_eq(aux.motor.is_armed, False)
+                test_assert_eq(aux.motor.n_evt_current_measurement, 0)
+                test_assert_eq(aux.motor.n_evt_pwm_update, 0)
+                for timer in ('dc_calib', 'controller_update', 'motor_update'):
+                    test_assert_eq(getattr(aux.task_times, timer).max_length, 0)
+        finally:
+            select_encoder(*previous)
+
+
 class TestEncoderBase():
     """
     Base class for encoder tests.
@@ -120,7 +187,8 @@ class TestIncrementalEncoder(TestEncoderBase):
         code = teensy_incremental_encoder_emulation_code.replace("{enc_a}", str(teensy_gpio_a.num)).replace("{enc_b}", str(teensy_gpio_b.num))
         teensy.compile_and_program(code)
 
-        if enc.handle.config.mode != ENCODER_MODE_INCREMENTAL:
+        enabled_aux = enc.num == 1 and enable_aux_encoder(enc.parent)
+        if enc.handle.config.mode != ENCODER_MODE_INCREMENTAL or enabled_aux:
             enc.handle.config.mode = ENCODER_MODE_INCREMENTAL
             enc.parent.save_config_and_reboot()
         else:
@@ -250,17 +318,13 @@ class TestHallEffectEncoder(TestEncoderBase):
         code = teensy_hall_effect_encoder_emulation_code.replace("{hall_a}", str(teensy_gpio_a.num)).replace("{hall_b}", str(teensy_gpio_b.num)).replace("{hall_c}", str(teensy_gpio_c.num))
         teensy.compile_and_program(code)
 
-        if enc.handle.config.mode != ENCODER_MODE_HALL:
+        enabled_aux = enc.num == 1 and enable_aux_encoder(enc.parent)
+        if enc.handle.config.mode != ENCODER_MODE_HALL or enabled_aux:
             enc.handle.config.mode = ENCODER_MODE_HALL
             enc.handle.config.hall_polarity_calibrated = True
-            if enc.num:
-              enc.parent.handle.config.gpio9_mode = GPIO_MODE_DIGITAL
-              enc.parent.handle.config.gpio10_mode = GPIO_MODE_DIGITAL
-              enc.parent.handle.config.gpio11_mode = GPIO_MODE_DIGITAL
-            else:
-              enc.parent.handle.config.gpio12_mode = GPIO_MODE_DIGITAL
-              enc.parent.handle.config.gpio13_mode = GPIO_MODE_DIGITAL
-              enc.parent.handle.config.gpio14_mode = GPIO_MODE_DIGITAL
+            first_pin = 9 + 3 * enc.num if enc.parent.yaml['board-version'].startswith('v3.') else 12
+            for pin in range(first_pin, first_pin + 3):
+                setattr(enc.parent.handle.config, f'gpio{pin}_mode', GPIO_MODE_DIGITAL)
             enc.parent.save_config_and_reboot()
         else:
             time.sleep(1.0) # wait for PLLs to stabilize
@@ -455,6 +519,7 @@ class TestSpiEncoder(TestEncoderBase):
         enc.handle.config.abs_spi_cs_gpio_pin = odrive_ncs_gpio
         enc.handle.config.cpr = true_cpr
         # Also put the other encoder into SPI mode to make it more interesting
+        enable_aux_encoder(enc.parent)
         other_enc = enc.parent.encoders[1 - enc.num]
         other_enc.handle.config.mode = self.mode
         other_enc.handle.config.abs_spi_cs_gpio_pin = odrive_ncs_gpio
@@ -503,6 +568,7 @@ class TestSpiEncoder(TestEncoderBase):
         enc.handle.config.cpr = 8192
 
 tests = [
+    TestMiniAuxEncoder(),
     TestIncrementalEncoder(),
     TestSinCosEncoder(),
     TestHallEffectEncoder(),

@@ -11,8 +11,20 @@ static void record_can_setpoint(Axis& axis) {
     axis.watchdog_feed();
 }
 
+void Axis::CANConfig_t::notify_server() const {
+    for (size_t i = 0; i < POWER_AXIS_COUNT; ++i) {
+        if (this == &axes[i].config_.can && NVIC_GetEnableIRQ(CAN1_SCE_IRQn)) {
+            // A PWM input can write this property from TIM5 at priority 1.
+            // Pend the CAN status IRQ at priority 9 to wake the RTOS task.
+            __DMB();
+            NVIC_SetPendingIRQ(CAN1_SCE_IRQn);
+            return;
+        }
+    }
+}
+
 bool CANSimple::init() {
-    for (size_t i = 0; i < AXIS_COUNT; ++i) {
+    for (size_t i = 0; i < POWER_AXIS_COUNT; ++i) {
         if (!renew_subscription(i)) {
             return false;
         }
@@ -22,30 +34,35 @@ bool CANSimple::init() {
 }
 
 bool CANSimple::renew_subscription(size_t i) {
-    Axis& axis = axes[i];
-
-    // TODO: remove these two lines (see comment in header)
-    node_ids_[i] = axis.config_.can.node_id;
-    extended_node_ids_[i] = axis.config_.can.is_extended;
+    const uint32_t node_id = axes[i].config_.can.node_id;
+    const bool is_extended = axes[i].config_.can.is_extended;
 
     MsgIdFilterSpecs filter = {
         .id = {},
         .mask = (uint32_t)(0xffffffff << NUM_CMD_ID_BITS)};
-    if (axis.config_.can.is_extended) {
-        filter.id = (uint32_t)(axis.config_.can.node_id << NUM_CMD_ID_BITS);
+    if (is_extended) {
+        filter.id = (uint32_t)(node_id << NUM_CMD_ID_BITS);
     } else {
-        filter.id = (uint16_t)(axis.config_.can.node_id << NUM_CMD_ID_BITS);
+        filter.id = (uint16_t)(node_id << NUM_CMD_ID_BITS);
     }
 
     if (subscription_handles_[i]) {
-        canbus_->unsubscribe(subscription_handles_[i]);
+        if (!canbus_->unsubscribe(subscription_handles_[i])) {
+            return false;
+        }
+        subscription_handles_[i] = nullptr;
     }
 
-    return canbus_->subscribe(
+    if (!canbus_->subscribe(
         filter, [](void* ctx, const can_Message_t& msg) {
             ((CANSimple*)ctx)->handle_can_message(msg);
         },
-        this, &subscription_handles_[i]);
+        this, &subscription_handles_[i])) {
+        return false;
+    }
+    node_ids_[i] = node_id;
+    extended_node_ids_[i] = is_extended;
+    return true;
 }
 
 void CANSimple::handle_can_message(const can_Message_t& msg) {
@@ -54,7 +71,8 @@ void CANSimple::handle_can_message(const can_Message_t& msg) {
     // 6 bits | 5 bits
     uint32_t nodeID = get_node_id(msg.id);
 
-    for (auto& axis : axes) {
+    for (size_t i = 0; i < POWER_AXIS_COUNT; ++i) {
+        auto& axis = axes[i];
         if ((axis.config_.can.node_id == nodeID) && (axis.config_.can.is_extended == msg.isExt)) {
             do_command(axis, msg);
             return;
@@ -268,7 +286,7 @@ bool CANSimple::get_controller_error_callback(const Axis& axis) {
 }
 
 void CANSimple::set_axis_nodeid_callback(Axis& axis, const can_Message_t& msg) {
-    axis.config_.can.node_id = can_getSignal<uint32_t>(msg, 0, 32, true);
+    axis.config_.can.set_node_id(can_getSignal<uint32_t>(msg, 0, 32, true));
 }
 
 void CANSimple::set_axis_requested_state_callback(Axis& axis, const can_Message_t& msg) {
@@ -465,21 +483,21 @@ uint32_t CANSimple::service_stack() {
     uint32_t nextServiceTime = UINT32_MAX;
     uint32_t now = HAL_GetTick();
 
-    // TODO: remove this polling loop and replace with protocol hook
-    for (size_t i = 0; i < AXIS_COUNT; ++i) {
-        bool node_id_changed = (axes[i].config_.can.node_id != node_ids_[i]) || (axes[i].config_.can.is_extended != extended_node_ids_[i]);
-        if (node_id_changed) {
-            renew_subscription(i);
-        }
-    }
-
     struct periodic {
         const uint32_t& rate;
         uint32_t& last_time;
         bool (CANSimple::* callback)(const Axis& axis);
     };
 
-    for (auto& axis : axes) {
+    for (size_t i = 0; i < POWER_AXIS_COUNT; ++i) {
+        auto& axis = axes[i];
+        if (!subscription_handles_[i] || axis.config_.can.node_id != node_ids_[i] ||
+            axis.config_.can.is_extended != extended_node_ids_[i]) {
+            if (!renew_subscription(i)) {
+                nextServiceTime = std::min(nextServiceTime, uint32_t{100});
+                continue;
+            }
+        }
         std::array<periodic, 10> periodics = {{
             {axis.config_.can.heartbeat_rate_ms, axis.can_.last_heartbeat, &CANSimple::send_heartbeat},
             {axis.config_.can.encoder_rate_ms, axis.can_.last_encoder, &CANSimple::get_encoder_estimates_callback},

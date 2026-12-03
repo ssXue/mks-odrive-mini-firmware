@@ -415,6 +415,14 @@ interfaces:
       gpio3_analog_mapping: {type: Endpoint, c_name: 'analog_mappings[3]', doc: Make sure the corresponding GPIO is in `GPIO_MODE_ANALOG_IN`.}
       gpio4_analog_mapping: {type: Endpoint, c_name: 'analog_mappings[4]', doc: Make sure the corresponding GPIO is in `GPIO_MODE_ANALOG_IN`.}
 
+      enable_axis1_encoder:
+        type: bool
+        brief: Samples the MINI's second encoder for independent feedback.
+        doc: |
+          Disabled by default. Axis 0 also enables this encoder when configured
+          to use it for load feedback or as its mirror source. Save and reboot
+          to apply changes to the encoder selection.
+
   ODrive.Can:
     c_is_class: True
     attributes:
@@ -501,6 +509,7 @@ interfaces:
         brief: The current state of the axis
       requested_state: 
         type: AxisState
+        c_setter: set_requested_state
         brief: The user's commanded axis state
         doc: |
           This is used to command the axis to change state or perform certain routines.
@@ -614,19 +623,19 @@ interfaces:
   ODrive.Axis.CanConfig:
     c_is_class: False
     attributes:
-      node_id: uint32
-      is_extended: bool
+      node_id: {type: uint32, c_setter: set_node_id}
+      is_extended: {type: bool, c_setter: set_is_extended}
       strict_watchdog: {type: bool, doc: 'When enabled only valid CAN setpoints and entry into closed loop refresh the CAN-controlled axis watchdog. Disable for legacy CAN traffic feeding.'}
-      heartbeat_rate_ms: uint32
-      encoder_rate_ms: uint32
-      motor_error_rate_ms: uint32
-      encoder_error_rate_ms: uint32
-      controller_error_rate_ms: uint32
-      sensorless_error_rate_ms: uint32
-      encoder_count_rate_ms: uint32
-      iq_rate_ms: uint32
-      sensorless_rate_ms: uint32
-      bus_vi_rate_ms: uint32
+      heartbeat_rate_ms: {type: uint32, c_setter: set_heartbeat_rate_ms}
+      encoder_rate_ms: {type: uint32, c_setter: set_encoder_rate_ms}
+      motor_error_rate_ms: {type: uint32, c_setter: set_motor_error_rate_ms}
+      encoder_error_rate_ms: {type: uint32, c_setter: set_encoder_error_rate_ms}
+      controller_error_rate_ms: {type: uint32, c_setter: set_controller_error_rate_ms}
+      sensorless_error_rate_ms: {type: uint32, c_setter: set_sensorless_error_rate_ms}
+      encoder_count_rate_ms: {type: uint32, c_setter: set_encoder_count_rate_ms}
+      iq_rate_ms: {type: uint32, c_setter: set_iq_rate_ms}
+      sensorless_rate_ms: {type: uint32, c_setter: set_sensorless_rate_ms}
+      bus_vi_rate_ms: {type: uint32, c_setter: set_bus_vi_rate_ms}
 
   ODrive.ThermistorCurrentLimiter:
     c_is_class: False

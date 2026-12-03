@@ -107,6 +107,27 @@ class ConfigRestoreTests(unittest.TestCase):
         can._strict_watchdog_property.read.return_value = False
         self.restore({'axis0': {'config': {'can': full}}})
 
+    def test_standalone_encoder_opt_in_from_old_and_new_backups(self):
+        for board in (self.device, self.fresh):
+            board.config.prop('enable_uart_a', True)
+            board.config.prop('enable_axis1_encoder', True)
+            board.config.gpio1_pwm_mapping = Node()
+            board.config.gpio1_pwm_mapping.prop('min', 0.0)
+        opt_in = self.device.config._enable_axis1_encoder_property
+        self.restore({'config': {'enable_uart_a': True}})
+        old_board_config = {'current_limit': 0.0, 'enable_uart_a': True, 'gpio1_pwm_mapping': {}}
+        self.restore({'config': old_board_config})
+        opt_in.exchange.assert_not_called()
+
+        old_board_config['gpio1_pwm_mapping']['min'] = 0.0
+        self.fresh.config._enable_axis1_encoder_property.read.return_value = False
+        self.restore({'config': old_board_config})
+        opt_in.exchange.assert_called_once_with(False)
+
+        self.fresh.config._enable_axis1_encoder_property.read.return_value = True
+        self.restore({'config': dict(old_board_config, enable_axis1_encoder=True)})
+        opt_in.exchange.assert_called_with(True)
+
     def test_legacy_readonly_fields_and_float32(self):
         self.device.config.prop('diagnostic', 7, writable=False)
         self.fresh.config._current_limit_property.read.return_value = struct.unpack('<f', struct.pack('<f', 0.1))[0]

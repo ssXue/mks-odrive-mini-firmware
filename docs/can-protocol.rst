@@ -18,8 +18,20 @@ Configuration of the CAN parameters should be done via USB before putting the de
 
 To set the desired baud rate, use :code:`<odrv>.can.config.baud_rate = <value>`.
 
-Each axis looks like a separate node on the bus. 
-Thus, they both have the two properties :code:`can_node_id` and :code:`can_node_id_extended`. 
+Each powered axis uses a CANSimple node, configured with
+:code:`axis.config.can.node_id` and :code:`axis.config.can.is_extended`.
+On the MKS ODrive MINI, axis0 is the only powered axis. Its node handles all
+CANSimple requests and cyclic messages. When upgrading from MINI 0.5.6 or the
+0.5.7 build of 2026-12-02, move any host monitoring the axis1 heartbeat to
+the axis0 node. The former axis1 node is silent even when a restored
+configuration assigns it a node ID and cyclic message rates.
+
+With :code:`axis0.controller.config.load_encoder_axis = 1`, axis0's
+:code:`Get Encoder Estimates` reports the selected load encoder feedback in
+closed loop. :code:`Get Encoder Count` still reports the raw axis0 encoder
+counts. Raw data from the second encoder are available over Fibre at
+:code:`axis1.encoder`.
+
 The node ID can be from 0 to 63 (0x3F) inclusive, or, if extended CAN IDs are used, from 0 to 16777215 (0xFFFFFF). 
 If you want to connect more than one ODrive on a CAN bus, you must set different node IDs for the second ODrive or they will conflict and crash the bus.
 
@@ -29,7 +41,6 @@ Example Configuration
 .. code:: iPython
         
     odrv0.axis0.config.can.node_id = 3
-    odrv0.axis1.config.can.node_id = 1
     odrv0.can.config.baud_rate = 500000
     odrv0.save_configuration()
     odrv0.reboot()
@@ -73,7 +84,7 @@ All multibyte values are little endian (aka Intel format, aka least significant 
 
     * These messages are call & response. The Master node sends a message with the RTR bit set, and the axis responds with the same ID and specified payload.  
     * These CANOpen messages are reserved to avoid bus collisions with CANOpen devices.  They are not used by CAN Simple.  
-    * These messages can be sent to either address on a given ODrive board.
+    * On the MINI, address board-wide commands to the axis0 node.
 	* You must send a valid GPIO pin number in the first byte to recieve coreect ADC voltage feedback. Since you're both sending and receiving data the RTR bit must be set to false.
 
 
@@ -150,7 +161,9 @@ Cyclic messages are sent by ODrive on a timer without a request. As of firmware 
  .. 0x15 | `sensorless_rate_ms` | Get Sensorless Estimates
  .. 0x17 | `bus_vi_rate_ms` | Get Bus Voltage Current
 
-These can be configured for each axis, see e.g. :code:`axis.config.can`.
+Set the MINI's cyclic rates in :code:`axis0.config.can`. Setting all rates to
+zero stops periodic transmission. Changing a rate from zero to a positive
+interval over USB restarts that message even on an otherwise idle CAN bus.
 
 
 Interoperability with CANopen
@@ -159,7 +172,7 @@ Interoperability with CANopen
 You can deconflict with CANopen like this:
 
 * :code:`odrv0.axis0.config.can.node_id = 0x010` - Reserves messages 0x200 through 0x21F  
-* :code:`odrv0.axis1.config.can.node_id = 0x018` - Reserves messages 0x300 through 0x31F
+* :code:`odrv1.axis0.config.can.node_id = 0x018` on a second MINI - Reserves messages 0x300 through 0x31F
 
 It may not be obvious, but this allows for some compatibility with CANOpen.  
 Although the address space 0x200 and 0x300 correspond to receive PDO base addresses, we can guarantee they will not conflict if all CANopen node IDs are >= 32.  E.g.:
