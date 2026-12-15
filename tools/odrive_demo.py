@@ -5,8 +5,8 @@ Example usage of the ODrive python library to monitor and control ODrive devices
 
 from __future__ import print_function
 
-import odrive
-from odrive.enums import *
+import odrive_eha as odrive
+from odrive_eha.enums import *
 import time
 import math
 

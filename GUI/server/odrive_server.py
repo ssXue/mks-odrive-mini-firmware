@@ -47,7 +47,7 @@ socketio = SocketIO(app, cors_allowed_origins="*", async_mode = "threading")
 
 async def discovered_device(device):
     # when device is discovered, add it to list of serial numbers and global odrive list
-    # shamelessly lifted from odrive python package
+    # shamelessly lifted from odrive_eha python package
     serial_number = await odrive.get_serial_number_str(device)
     if serial_number in globals()['discovered_devices']:
         index = globals()['discovered_devices'].index(serial_number)
@@ -279,9 +279,9 @@ if __name__ == "__main__":
         print("adding " + str(optPath.rstrip()) + " to import path for odrive_server.py")
         sys.path.insert(0,optPath.rstrip())
 
-    import odrive
-    import odrive.utils # for dump_errors()
-    import fibre
+    import odrive_eha as odrive
+    import odrive_eha.utils # for dump_errors()
+    from odrive_eha.pyfibre import fibre
 
     # global for holding references to all connected odrives
     globals()['odrives'] = {}

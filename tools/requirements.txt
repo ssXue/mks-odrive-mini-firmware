@@ -1,5 +1,4 @@
---index-url https://pypi.python.org/simple/
-
+# Run from the repository root with python -m pip install -r tools/requirements.txt
 -e .
 
 # Development only: generate and test the shipped CANSimple database.

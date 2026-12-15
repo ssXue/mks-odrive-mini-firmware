@@ -1,0 +1,48 @@
+[build-system]
+requires = ["scikit-build-core>=1.0"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "odrive-eha"
+dynamic = ["version"]
+description = "USB and configuration tools for the MKS ODrive MINI firmware"
+readme = "tools/README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE.md", "Firmware/LICENSE"]
+dependencies = [
+    "ipython",
+    "matplotlib",
+    "numpy",
+    "pyusb",
+    "intelhex",
+    "libusb-package>=1.0.26.2",
+    "pywin32>=222; sys_platform == 'win32'",
+    "colorama>=0.4.6; sys_platform == 'win32'",
+]
+
+[project.scripts]
+odrivetool-eha = "odrive_eha.cli:main"
+
+[project.urls]
+Repository = "https://github.com/ssXue/mks-odrive-mini-firmware"
+Issues = "https://github.com/ssXue/mks-odrive-mini-firmware/issues"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.source-dir = "tools"
+install.strip = false
+wheel.packages = ["tools/odrive_eha"]
+wheel.py-api = "py3"
+wheel.exclude = ["odrive_eha/tests/", "**/.gitignore", "**/README.md"]
+sdist.inclusion-mode = "explicit"
+sdist.include = [
+    "pyproject.toml", "LICENSE.md", "Firmware/LICENSE", "tools/README.md",
+    "tools/CMakeLists.txt", "tools/odrive_eha/**/*.py",
+    "Firmware/fibre-cpp/*.cpp", "Firmware/fibre-cpp/*.hpp",
+    "Firmware/fibre-cpp/include/fibre/*", "Firmware/fibre-cpp/platform_support/libusb_transport.*",
+]
+
+[tool.scikit-build.metadata.version]
+provider = "scikit_build_core.metadata.regex"
+input = "tools/odrive_eha/__init__.py"

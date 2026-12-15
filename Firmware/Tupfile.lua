@@ -411,10 +411,10 @@ print('Using python command "'..python_command..'"')
 -- Note: we currently check this file into source control for two reasons:
 --  - Don't require tup to run in order to use odrivetool from the repo
 --  - On Windows, tup is unhappy with writing outside of the tup directory
---tup.frule{command=python_command..' interface_generator_stub.py --definitions odrive-interface.yaml --template enums_template.j2 --output ../tools/odrive/enums.py'}
+--tup.frule{command=python_command..' interface_generator_stub.py --definitions odrive-interface.yaml --template enums_template.j2 --output ../tools/odrive_eha/enums.py'}
 
 -- tup.frule{
---     command=python_command..' ../tools/odrive/version.py --output %o',
+--     command=python_command..' version.py --output %o',
 --     outputs={'autogen/version.c'}
 -- }
 

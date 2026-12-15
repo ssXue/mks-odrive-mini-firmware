@@ -20,13 +20,13 @@ WORKDIR ODrive/Firmware
 CMD \
 	# Regenerate autogen/version.c
 	mkdir -p autogen && \
-	python ../tools/odrive/version.py \
+	python version.py \
 	--output autogen/version.c && \
 	# Regenerate python interface
 	python interface_generator_stub.py \
 	--definitions odrive-interface.yaml \
 	--template ../tools/enums_template.j2 \
-	--output ../tools/odrive/enums.py && \
+	--output ../tools/odrive_eha/enums.py && \
 	python interface_generator_stub.py \
 	--definitions odrive-interface.yaml \
 	--template ../tools/arduino_enums_template.j2 \

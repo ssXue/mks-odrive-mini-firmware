@@ -1,7 +1,7 @@
 
-import odrive
-from odrive.utils import dump_errors
-from odrive.enums import *
+import odrive_eha as odrive
+from odrive_eha.utils import dump_errors
+from odrive_eha.enums import *
 import time
 
 print("Finding an odrive...")

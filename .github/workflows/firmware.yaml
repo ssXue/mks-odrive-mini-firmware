@@ -114,7 +114,7 @@ jobs:
           echo "CONFIG_STRICT=true" >> tup.config
           echo "CONFIG_DEBUG=${{ matrix.debug }}" >> tup.config
           mkdir -p autogen
-          python ../tools/odrive/version.py --output autogen/version.c
+          python version.py --output autogen/version.c
           cat autogen/version.c
           tup init
           tup generate ./tup_build.sh

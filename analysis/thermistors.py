@@ -1,5 +1,5 @@
 #%%
-from odrive.utils import calculate_thermistor_coeffs
+from odrive_eha.utils import calculate_thermistor_coeffs
 
 Rload = 3300 # 2000 for ODrive v4
 R_25 = 10000
