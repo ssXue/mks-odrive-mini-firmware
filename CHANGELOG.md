@@ -1,5 +1,5 @@
 
-## [MKS MINI] - Unreleased
+## [MKS MINI 0.5.8] - 2026-12-15
 
 * Blocking SPI transfers now share one timeout across bus acquisition,
   configuration and polling. A timeout leaves other clients' DMA transfers

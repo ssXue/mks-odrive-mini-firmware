@@ -257,7 +257,7 @@ for axisID in range(0, 8):
 from itertools import chain
 msgList = list(chain.from_iterable(msgList))
 
-db = can.Database(msgList, nodes, buses, version='0.5.7')
+db = can.Database(msgList, nodes, buses, version='0.5.8')
 
 with open("odrive-cansimple.dbc", "w", newline="\n") as dbc_file:
     dbc_file.write(db.as_dbc_string().replace("\r\n", "\n"))

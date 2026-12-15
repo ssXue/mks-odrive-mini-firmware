@@ -2,10 +2,10 @@
 
 This fork targets the MKS ODrive MINI single-power-stage board with the v3.6-56V build configuration.
 Download the MINI application, checksums and matching CAN database from the
-[0.5.7 release](https://github.com/ssXue/mks-odrive-mini-firmware/releases/tag/mks-fw-v0.5.7).
+[0.5.8 release](https://github.com/ssXue/mks-odrive-mini-firmware/releases/tag/mks-fw-v0.5.8).
 The HEX is accepted by the repository's `odrivetool dfu <file.hex>`. Give the tool the local file so it selects the MINI image.
 Back up the board configuration before upgrading. Install the release's host wheel in a Python environment
-with `python -m pip install ./odrive-0.5.7-*.whl`. On Apple Silicon, install `libusb` with Homebrew first.
+with `python -m pip install ./odrive-0.5.8-*.whl`. On Apple Silicon, install `libusb` with Homebrew first.
 Use these tools to restore an older JSON backup and verify it after reboot.
 See the [release notes](CHANGELOG.md) and the [CAN watchdog and fault snapshot](docs/can-protocol.rst#mini-057-watchdog-and-fault-snapshot).
 
