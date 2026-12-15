@@ -1,0 +1,91 @@
+name: MINI Python tools
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['odrive-eha-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wheel:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, arch: x86_64}
+          - {os: ubuntu-24.04-arm, arch: aarch64}
+          - {os: macos-15, arch: arm64}
+          - {os: macos-15-intel, arch: x86_64}
+          - {os: windows-2025, arch: AMD64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build source distribution and verify release tag
+        shell: bash
+        run: |
+          python -m pip install build twine
+          python -m build --sdist -o source
+          if [[ "$GITHUB_REF_TYPE" = tag ]]; then
+            test -f "source/odrive_eha-${GITHUB_REF_NAME#odrive-eha-v}.tar.gz"
+          fi
+          mkdir unpacked dist
+          tar -xzf source/*.tar.gz -C unpacked --strip-components=1
+          python -m twine check --strict source/*
+      - name: Build manylinux wheel
+        if: runner.os == 'Linux'
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work "quay.io/pypa/manylinux_2_28_$ARCH" bash -euc '
+            dnf install -y libusb1-devel
+            /opt/python/cp312-cp312/bin/python -m pip wheel --no-deps ./unpacked -w /tmp/wheels
+            # libusb-package provides libusb at runtime, including for PyUSB.
+            auditwheel repair --exclude libusb-1.0.so.0 --plat "manylinux_2_28_$(uname -m)" -w dist /tmp/wheels/*.whl
+          '
+          if [ "$ARCH" = x86_64 ]; then cp source/*.tar.gz dist/; fi
+      - name: Build macOS wheel
+        if: runner.os == 'macOS'
+        env:
+          MACOSX_DEPLOYMENT_TARGET: '11.0'
+        run: |
+          brew list libusb >/dev/null 2>&1 || brew install libusb
+          CMAKE_PREFIX_PATH="$(brew --prefix libusb)" python -m build -w -o dist unpacked
+      - name: Install Windows compiler and libusb headers
+        if: runner.os == 'Windows'
+        id: msys
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-libusb
+          update: true
+      - name: Build Windows wheel
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $prefix = "${{ steps.msys.outputs.msys2-location }}\ucrt64"
+          $env:PATH = "$prefix\bin;$env:PATH"
+          $env:CMAKE_PREFIX_PATH = $prefix
+          $env:CXX = "$prefix\bin\g++.exe"
+          $env:CMAKE_GENERATOR = "Ninja"
+          python -m build -w -o dist unpacked
+      - name: Check wheel and both install and uninstall orders
+        shell: bash
+        run: |
+          python -m twine check --strict dist/*
+          python tools/tests/check_install.py dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: odrive-eha-${{ matrix.os }}
+          path: dist/
+          if-no-files-found: error
