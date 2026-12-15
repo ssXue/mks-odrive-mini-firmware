@@ -682,3 +682,8 @@ void LibusbBulkEndpoint<TRes>::on_transfer_finished() {
         parent_->on_hotplug(dev, LIBUSB_HOTPLUG_EVENT_DEVICE_LEFT);
     }
 }
+
+// The inline stream overrides are also compiled in other translation units.
+// MinGW needs out-of-line definitions for both endpoint specializations.
+template class fibre::LibusbBulkEndpoint<fibre::ReadResult>;
+template class fibre::LibusbBulkEndpoint<fibre::WriteResult>;
