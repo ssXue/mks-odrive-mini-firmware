@@ -71,136 +71,20 @@ Safety & Power UP
 
 .. _install-odrivetool:
 
-Downloading and Installing :code:`odriveool`
+.. _installodrivetool:
+
+Installing :code:`odrivetool-eha`
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Most instructions in this guide refer to a utility called `odrivetool`, so you should install that first.
+Use Python 3.10 or newer in a virtual environment.
 
-.. tabs::
-    .. tab:: Windows
+.. code-block:: bash
 
-        #. Install Python 3
+    python -m pip install odrive-eha
+    odrivetool-eha --version
 
-            We recommend the Anaconda distribution because it packs a lot of useful scientific tools, however you can also install the standalone python.
-            
-            * **Anaconda**: Download the installer from `here <https://www.anaconda.com/download/#windows>`__. Execute the downloaded file and follow the instructions.
-            * **Standalone Python**: Download the installer for 3.8.6 from `here <https://www.python.org/downloads/release/python-386/>`__. Execute the downloaded file and follow the instructions.  As of Oct 2020, Matplotlib (required by odrivetool) had not been updated to work with 3.9, so please use 3.8.6.
-            * If you have Python 2 installed alongside Python 3, replace :code:`pip` by :code:`C:\Users\YOUR_USERNAME\AppData\Local\Programs\Python\Python36-32\Scripts\pip`. If you have trouble with this step then refer to `this walkthrough <https://www.youtube.com/watch?v=jnpC_Ib_lbc>`__.
-
-        #. Launch the command prompt.
-
-            * **Anaconda**: In the start menu, type :code:`Anaconda Prompt` :kbd:`Enter`
-            * **Standalone Python** In the start menu, type :code:`cmd` :kbd:`Enter`
-
-        #. Install odrivetool by running      
-
-            .. code-block:: Bash
-                
-                pip install --upgrade odrive
-
-    .. tab:: macOS
-
-        We are going to run the following commands for installation in Terminal.
-
-        #. If you don't already have it, install homebrew: 
-
-            .. code-block:: Bash
-
-                /usr/bin/ruby -e "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/master/install)"
-
-
-        #. Install python:
-
-            .. code-block:: Bash
-
-                brew install python
-
-            .. note::
-                If you get an error saying `python 2.7.* is already installed`, then upgrade to Python 3 by running:  
-
-                .. code-block:: Bash
-
-                    brew upgrade python
-
-        #. Install libusb:
-
-            libusb is required for odrivetool to communicate with the ODrive:
-        
-            .. code-block:: Bash
-
-                brew install libusb
-
-            .. _installodrivetool:
-
-        #. Install odrivetool:
-
-            Now that you have Python 3 and all the package managers, run:
-        
-            .. code-block:: Bash
-
-                pip3 install --upgrade odrive
-
-        **Troubleshooting**
-
-        #. Permission Errors:
-
-            Just run the previous command in sudo
-
-            .. code-block:: Bash
-
-                sudo pip3 install --upgrade odrive
-                
-
-        #. Dependency Errors:
-
-            If the installer doesn't complete and you get a dependency error (Ex. :code:`No module...`` or :code:`module_name not found`), run the command
-            
-            .. code-block:: Bash
-
-                sudo pip3 install module_name
-
-            and try to :ref:`install odrivetool <installodrivetool>` again.
-
-        #. Other Install Errors: 
-
-            If the installer fails at installing dependencies, try
-
-            .. code-block:: Bash
-
-                sudo pip3 install odrive --no-deps
-
-            .. warning:: If you do this, brace yourself for runtime errors when you run :code:`odrivetool` (the basic functionality should work though).
-
-
-    .. tab:: Linux
-
-        #. `Install Python 3 <https://www.python.org/downloads/>`__. 
-        
-            For example, on Ubuntu, run
-
-            .. code-block:: Bash
-
-                sudo apt install python3 python3-pip
-
-
-        #. Install odrivetool by opening a terminal and typing
-
-            .. code-block:: Bash
-
-                sudo pip3 install --upgrade odrive
-
-            .. note:: This should automatically add the udev rules. If this fails for some reason you can add them manually:
-
-                .. code-block:: Bash
-
-                    echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="1209", ATTR{idProduct}=="0d[0-9][0-9]", MODE="0666"' | sudo tee /etc/udev/rules.d/91-odrive.rules
-                    sudo udevadm control --reload-rules
-                    sudo udevadm trigger
-
-        .. admonition:: **Ubuntu**, **Raspbian**
-
-            If you can't invoke :code:`odrivetool` at this point, try adding :code:`~/.local/bin` to your :code:`$PATH`, `see related bug <https://unix.stackexchange.com/a/392710/176715>`__. 
-            This is done for example by running :code:`nano ~/.bashrc`, scrolling to the bottom, pasting :code:`export PATH=$PATH:~/.local/bin`, and then saving and closing, then close and reopen the terminal window.
+For USB drivers, permissions, legacy tool coexistence and installation from source,
+see the `MINI tools guide <https://github.com/ssXue/mks-odrive-mini-firmware/blob/main/tools/README.md>`_.
 
 Firmware
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -218,10 +102,10 @@ To simplify the start up procedure we suggest using the latest firmware verion. 
 
 .. _odrivetool-startup:
 
-Start :code:`odrivetool`
+Start :code:`odrivetool-eha`
 --------------------------------------------------------------------------------
 
-* To launch the main interactive ODrive tool, type :code:`odrivetool` and :kbd:`Enter`. 
+* To launch the main interactive ODrive tool, type :code:`odrivetool-eha` and :kbd:`Enter`.
 * Connect your ODrive and wait for the tool to find it. If it dos not connect after a few seconds refer to the :ref:`troubleshooting guide <troubleshooting>`. 
 * Now you can, for instance type :code:`odrv0.vbus_voltage` :kbd:`Enter` to inspect the boards main supply voltage.
 
@@ -238,7 +122,7 @@ It should look something like this:
     Out[1]: 11.97055721282959
 
 The tool you're looking at is a fully capable Python command prompt, so you can type any valid python code.
-You can read more about :code:`odrivetool` :ref:`here <odrivetool-doc>`.
+You can read more about :code:`odrivetool-eha` :ref:`here <odrivetool-doc>`.
 
 .. _motor-config:
 
@@ -247,7 +131,7 @@ Motor Configuration
 
 .. warning:: Read this section carefully, else you risk breaking something.
 
-Configuration of a motor is done within the :code:`odrivetool` console, type :code:`odrivetool` and :kbd:`Enter` to launch. Make sure you have completed :ref:` Start odrivetool <odrivetool-startup>` before continuing.
+Configuration of a motor is done within the :code:`odrivetool-eha` console, type :code:`odrivetool-eha` and :kbd:`Enter` to launch. Make sure you have completed :ref:` Start odrivetool-eha <odrivetool-startup>` before continuing.
 
 This section assumes that the motor being configured is connected to the ODrive as M0 (:code:`axis0`). To configure M1, simply replace all instances of :code:`axis0` with :code:`axis1`. 
 
@@ -262,7 +146,7 @@ Once the error(s) have been identified and corrected, run :code:`odrv0.clear_err
 Setting the Limits
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-With :code:`odrivetool` open you can assign variables directly by name.
+With :code:`odrivetool-eha` open you can assign variables directly by name.
 For instance, to set the current limit of M0 to 10A you would type
 
 .. code:: iPython
@@ -546,8 +430,8 @@ If you have any issues or any questions please get in touch. The `ODrive Communi
 Upgrading from 0.4.12
 --------------------------------------------------------------------------------
 
-A new version (0.5.4) of ODrive firmware has released, complete with a new odrivetool. 
+A new version (0.5.4) of ODrive firmware has released, complete with a new odrivetool-eha.
 Follow the installation instructions, making sure to add the :code:`--upgrade` flag to pip commands, and check out the `Changelog <https://github.com/odriverobotics/ODrive/blob/master/CHANGELOG.md>`_ for changes!
 
-The odrivetool will stage and restore your configuration.  
+The odrivetool-eha will stage and restore your configuration.
 This probably isn't wise for the 0.4.12 -> 0.5.1 upgrade, so we suggest using :code:`odrv0.erase_configuration()` immediately after connecting the first time.

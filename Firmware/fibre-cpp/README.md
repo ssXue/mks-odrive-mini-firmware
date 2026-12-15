@@ -48,23 +48,13 @@ The recommended way for compiling libfibre is using Docker. You can use the same
 
 However if you're actively developing fibre you may want to compile natively for faster compile times.
 
-### Apple Silicon and the MINI host wheel
+### MINI Python wheels
 
-Install Xcode Command Line Tools, then run the following from the repository root.
-The native library loads Homebrew's `libusb` at runtime.
-
-```sh
-brew install libusb pkg-config
-make -C Firmware/fibre-cpp macos-arm64
-cp Firmware/fibre-cpp/build/libfibre-macos-arm64.dylib tools/odrive/pyfibre/fibre/
-```
-
-For the other five platforms, copy the original Git LFS objects from the upstream
-`odriverobotics/ODrive` tag `fw-v0.5.6` into `tools/odrive/pyfibre/fibre/`.
-Verify the size and SHA-256 of each file against its pointer in the MINI release tag.
-Build from the MINI tag in an environment with setuptools and wheel using
-`cd tools && python setup.py bdist_wheel`. The wheel contains the release version
-and all six native libraries.
+The [Python tools](../../tools/README.md#build-from-this-repository) build the
+desktop USB client directly from this directory with [CMake](../../tools/CMakeLists.txt).
+Each wheel contains one platform library. Preparing Git LFS binaries or building
+the STM32 firmware is unnecessary. The standalone targets below are independent
+of the Python package.
 
 ### Docker
 

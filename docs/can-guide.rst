@@ -57,7 +57,7 @@ Setting up CAN on ODrive
 --------------------------------------------------------------------------------
 
 CANSimple breaks the CAN Message ID into two parts:  An axis ID and a command ID.  By default, CAN is enabled on the ODrive, where Axis 0 has ID 0, and Axis 1 has ID 1.  
-The ID of each axis should be unique; each should be set via :code:`odrivetool` before connecting to the bus with the command:
+The ID of each axis should be unique; each should be set via :code:`odrivetool-eha` before connecting to the bus with the command:
 
 .. code:: iPython
     
@@ -189,7 +189,7 @@ Commanding the ODrive
 --------------------------------------------------------------------------------
 
 Now that we've verified the communication is working, we can try commanding the ODrive. 
-Make sure your ODrive is configured and working properly over USB with:code:`odrivetool` before continuing. 
+Make sure your ODrive is configured and working properly over USB with:code:`odrivetool-eha` before continuing.
 See the :ref:`Getting Started Guide <getting-started>` for help with first-time configuration.
 
 To move the ODrive, we use the command :code:`Set Input Pos`, or cmd ID :code:`0x00C`.  First we create a message with this ID, and then "OR" in the axis ID. 

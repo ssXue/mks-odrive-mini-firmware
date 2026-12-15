@@ -30,7 +30,7 @@ Encoder Without Index Signal
 During encoder offset calibration the rotor must be allowed to rotate without any biased load during startup. 
 That means mass and weak friction loads are fine, but gravity or spring loads are not okay.
 
-In the :code:`odrivetool`, run
+In the :code:`odrivetool-eha`, run
 
 .. code:: iPython
     
@@ -346,7 +346,7 @@ If you are having calibration problems, make sure that your magnet is centered o
 Some users report that this has a significant impact on calibration. 
 Also make sure that your magnet height is within range of the spec sheet. 
 
-#. In :code:`odrivetool`, run:
+#. In :code:`odrivetool-eha`, run:
 
     .. code:: iPython
 

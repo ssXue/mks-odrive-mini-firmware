@@ -13,7 +13,7 @@ Troubleshooting
 Error Codes
 --------------------------------------------------------------------------------
 
-If your ODrive is not working as expected, run :code:`odrivetool` and type :code:`dump_errors(odrv0)` :kbd:`Enter`. 
+If your ODrive is not working as expected, run :code:`odrivetool-eha` and type :code:`dump_errors(odrv0)` :kbd:`Enter`.
 This will dump a list of all the errors that are present. To clear all the errors, you can run :code:`odrv0.clear_errors()`.
 
 With this information you can look up the API documentation for your error(s):
@@ -58,10 +58,10 @@ If you get output like this:
     AttributeError: 'RemoteObject' object has no attribute 'fet_thermistor'
 
 
-when you call :code:`dump_errors()`, you have a version mismatch between odrivetool and the firmware on your ODrive. 
-To get the newest version of odrivetool, you can run :code:`pip install odrive --upgrade`. 
-To get the newest ODrive firmware, run :code:`odrivetool dfu`. 
-See the :ref:`odrivetool <firmware-update>` page for more details.
+when you call :code:`dump_errors()`, you have a version mismatch between odrivetool-eha and the firmware on your ODrive.
+To get the newest version of odrivetool-eha, you can run :code:`python -m pip install odrive-eha --upgrade`.
+Download the matching MINI HEX and run :code:`odrivetool-eha dfu path/to/mini.hex`.
+See the :ref:`odrivetool-eha <firmware-update>` page for more details.
 
 USB Connectivity Issues
 --------------------------------------------------------------------------------
@@ -75,10 +75,10 @@ USB Connectivity Issues
 
    .. note:: There are two options listed in Zadig for ODrive: :code:`ODrive 3.x Native Interface (Interface 2)` and :code:`ODrive 3.x CDC Interface (Interface 0)`. 
 
-   Only the driver setting of the native interface is important to `odrivetool`.
+   Only the driver setting of the native interface is important to `odrivetool-eha`.
  * Ensure that no other ODrive program is running
- * Run :code:`odrivetool` with the `--verbose` option.
- * Run :code:`PYUSB_DEBUG=debug odrivetool` to get even more log output.
+ * Run :code:`odrivetool-eha` with the `--verbose` option.
+ * Run :code:`PYUSB_DEBUG=debug odrivetool-eha` to get even more log output.
  * If you're a developer you can use Wireshark to capture USB traffic.
  * Try a different USB cable
  * Try routing your USB cable so that it is far away from the motor and PSU cables to reduce EMI

@@ -18,7 +18,7 @@ Endstop Configuration
 --------------------------------------------------------------------------------
 
 Each axis supports two endstops: :code:`min_endstop` and :code:`max_endstop`.  
-For each endstop, the following properties are accessible through :code:`odrivetool`:
+For each endstop, the following properties are accessible through :code:`odrivetool-eha`:
 
 .. list-table:: 
    :widths: 25 25 25
@@ -135,7 +135,7 @@ Testing The Endstops
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Once the endstops are configured you can test your endstops for correct functionality. 
-Try activating your endstops and check the states of these variables through odrivetool:
+Try activating your endstops and check the states of these variables through odrivetool-eha:
 
 .. code:: iPython
 

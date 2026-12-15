@@ -22,7 +22,7 @@ The ODrive only supports the NTC type thermistor.
 FET Thermistor
 --------------------------------------------------------------------------------
 
-The temperature of the onboard FET thermistors can be read out by using the :code:`odrivetool` under :code:`<axis>.motor.fet_thermistor.temperature`. 
+The temperature of the onboard FET thermistors can be read out by using the :code:`odrivetool-eha` under :code:`<axis>.motor.fet_thermistor.temperature`.
 The odrive will automatically start current limiting the motor when the :code:`<axis>.motor.fet_thermistor.config.temp_limit_lower` threshold is exceeded and once :code:`<axis>.motor.fet_thermistor.config.temp_limit_upper` is exceeded the ODrive will stop controlling the motor and set an error. 
 The lower and upper threshold can be changed, but this is not recommended.
 
@@ -62,7 +62,7 @@ Thermistor Coefficients
 
 Every thermistor and voltage divider circuit is different and thus it's necessary to let the ODrive know how to relate a voltage it measures at the GPIO pin to a temperature. 
 The :code:`poly_coefficient_0` to :code:`poly_coefficient_3` under :code:`<axis>.motor.motor_thermistor.config` are used for this. 
-The :code:`odrivetool` has a convenience function :code:`set_motor_thermistor_coeffs(axis, Rload, R_25, Beta, Tmin, Tmax)` which can be used to calculate and set these coefficients.
+The :code:`odrivetool-eha` has a convenience function :code:`set_motor_thermistor_coeffs(axis, Rload, R_25, Beta, Tmin, Tmax)` which can be used to calculate and set these coefficients.
 
 * :code:`axis`: Which axis do set the motor thermistor coefficients for (:code:`odrv0.axis0` or :code:`odrv0.axis1`).
 * :code:`Rload`: The Ohm value of the resistor used in the voltage divider circuit. 

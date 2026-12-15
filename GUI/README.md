@@ -1,15 +1,9 @@
 # odrive_gui
 
-Python requirements: `pip install flask flask_socketio flask_cors odrive`
-
-If the default odrive python package is not desired, the path to the modules can be passed as command line arguments.
-
-example on windows 10: 
-```
-./odrive_gui_win.exe C:/Users/<you>/ODrive/tools C:/Users/<you>/ODrive/Firmware
-```
-
-The first argument is for your local version of odrivetool, the second is for fibre.
+Install the server dependencies with
+`python -m pip install flask flask_socketio flask_cors odrive-eha`.
+The server uses the private Fibre client supplied by `odrive-eha`.
+For a local build, follow the [MINI tools instructions](../tools/README.md).
 
 ## Development and testing instructions
 

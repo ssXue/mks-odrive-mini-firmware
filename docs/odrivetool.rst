@@ -1,29 +1,29 @@
 .. _odrivetool-doc:
 
 ================================================================================
-:code:`odrivetool`
+:code:`odrivetool-eha`
 ================================================================================
 
 .. contents::
    :depth: 1
    :local:
    
-The :code:`odrivetool` is the accompanying PC program for the ODrive. It's main purpose is to provide an interactive shell to control the device manually, as well as some supporting functions like firmware update.
+The :code:`odrivetool-eha` is the accompanying PC program for the ODrive. It's main purpose is to provide an interactive shell to control the device manually, as well as some supporting functions like firmware update.
 
 Installation
 -------------------------------------------------------------------------------
 
 Refer to the :ref:`Getting Started guide <install-odrivetool>`.
 
-Type :code:`odrivetool --help` to see what features are available.
+Type :code:`odrivetool-eha --help` to see what features are available.
 
 Multiple ODrives
 -------------------------------------------------------------------------------
 
-By default, :code:`odrivetool` will connect to any ODrive it finds. 
+By default, :code:`odrivetool-eha` will connect to any ODrive it finds.
 If this is not what you want, you can select a specific ODrive.
 
-To find the serial number of your ODrive, run :code:`odrivetool`, connect exactly one ODrive and power it up. 
+To find the serial number of your ODrive, run :code:`odrivetool-eha`, connect exactly one ODrive and power it up.
 You should see this:
 
 .. code:: iPython
@@ -32,11 +32,11 @@ You should see this:
     In [1]:
 
 :code:`306A396A3235` is the serial number of this particular ODrive. 
-If you want :code:`odrivetool` to ignore all other devices you would close it and then run:
+If you want :code:`odrivetool-eha` to ignore all other devices you would close it and then run:
 
 .. code:: Bash
     
-    odrivetool --serial-number 306A396A3235
+    odrivetool-eha --serial-number 306A396A3235
 
 .. dropdown:: My ODrive is stuck in DFU mode, can I still find the serial number?
     
@@ -59,19 +59,19 @@ If you want :code:`odrivetool` to ignore all other devices you would close it an
 Configuration Backup
 -------------------------------------------------------------------------------
 
-You can use :code:`odrivetool` to back up and restore device configurations or transfer the configuration of one ODrive to another one.
+You can use :code:`odrivetool-eha` to back up and restore device configurations or transfer the configuration of one ODrive to another one.
 
  * To save the configuration to a file on the PC, run
 
     .. code:: iPython
 
-        odrivetool backup-config my_config.json
+        odrivetool-eha backup-config my_config.json
 
  * To restore the configuration form such a file, run 
 
     .. code:: iPython
         
-        odrivetool restore-config my_config.json
+        odrivetool-eha restore-config my_config.json
 
 .. note::
 
@@ -86,47 +86,19 @@ Device Firmware Update
 
     DFU is not supported on ODrive v3.4 or earlier. You need to :ref:`flash with the external programmer <flashing-with-an-stlink>` instead.
 
-To update the ODrive to the newest firmware release, simply open up a terminal and run the following command:
+Use a matching local HEX from the
+`MINI firmware releases <https://github.com/ssXue/mks-odrive-mini-firmware/releases>`_.
+Close other tools, verify the board and image and make a separate backup first.
 
 .. code:: Bash
 
-    odrivetool dfu
+    odrivetool-eha --serial-number SERIAL backup-config before.json
+    odrivetool-eha --serial-number SERIAL dfu MKS-ODrive-MINI-v0.5.8.hex
 
-You should then see
-
-.. code:: iPython
-
-    ODrive control utility v0.3.7.dev
-    Waiting for ODrive...
-    Found ODrive 308039673235 (v3.5-24V) with firmware v0.3.7-dev
-    Checking online for newest firmware... found v0.3.7
-    Downloading firmware...
-    Putting device 308039673235 into DFU mode...
-    Erasing... done            
-    Flashing... done            
-    Verifying... done            
-
-
-.. note:: This command will connect to GitHub servers to retrieve the latest firmware.
-
-If you have a non-default configuration saved on the device, :code:`odrivetool` will try to carry over the configuration across the firmware update. 
-If any of the settings are removed or renamed, you will get warning messages.
-
-Flashing Custom Firmware
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-If you want to flash a specific firmware file instead of automatically downloading one, you can run 
-
-.. code:: Bash
-
-    odrivetool dfu path/to/firmware/file.hex
-
-You can download one of the officially released firmware files from `here <https://github.com/madcowswe/ODrive/releases>`__. 
-.. You will need one of the :code:`.hex` files (not the :code:`.elf`file). 
-On Windows you will need one of the :code:`.hex` files, and for Linux and Mac you will want the :code:`.elf` file.
-Make sure you select the file that matches your board version.
-
-To compile firmware from source, refer to the :ref:`developer guide <developer-guide-doc>`.
+DFU erases internal flash. When starting in normal mode with saved settings,
+the tool backs up the configuration, restores it and verifies the values
+after reboot. If recovery fails, keep the backup. A device already in DFU
+mode cannot be backed up. A HEX file carries no reliable board identity.
 
 Troubleshooting
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -139,7 +111,7 @@ Troubleshooting
 
     .. tab:: **Linux** 
 
-        Try running :code:`sudo odrivetool dfu` instead of :code:`odrivetool dfu`.
+        Review USB permissions in the :ref:`installation guide <install-odrivetool>`.
 
 On some machines you will need to unplug and plug back in the USB cable to make the PC understand that we switched from regular mode to bootloader mode.
 
@@ -170,10 +142,8 @@ Alternative DFU Tool
 
 Some people have had issues using the python dfu tool, so below is a guide on how to manually use different tools.
 
-Before starting the below steps, you need to get firmware binary. 
-You can download one of the officially released firmware files from `here <https://github.com/madcowswe/ODrive/releases/latest>`__. 
-Make sure you select the file that matches your board version. 
-On Windows you will need one of the :code:`.hex` files, and for Linux and Mac you will want the :code:`.elf` file.
+Download the matching MINI image from the
+`firmware releases <https://github.com/ssXue/mks-odrive-mini-firmware/releases>`_.
 
 To compile firmware from source, refer to the :ref:`developer guide <developer-guide-doc>`.
 
@@ -328,7 +298,7 @@ To start liveplotter, close any other instances of liveplotter and run
 
 .. code:: Bash
     
-    odrivetool liveplotter
+    odrivetool-eha liveplotter
     
 from a new anaconda prompt window. By default two parameters are plotted on startup; the encoder position of axis 1 and axis 2. 
 In the below example the motors are running in :code:`closed_loop_control` while they are being forced off position by hand.
@@ -336,7 +306,7 @@ In the below example the motors are running in :code:`closed_loop_control` while
 .. figure:: figures/liveplotter-pos-estimate.png
     :scale: 100 %
 
-To change what parameters are plotted open odrivetool (located in :code:`Anaconda3\Scripts` or :code:`ODrive-master\tools`) with a text editor and modify the liveplotter function:
+To change the plotted parameters, use :code:`start_liveplotter` in an interactive shell.
 
 .. code:: iPython
 
@@ -378,10 +348,10 @@ To change the scale and sample rate of the plot modify the following parameters 
 
 For more examples on how to interact with the plotting functionality refer to these `Matplotlib examples. <https://matplotlib.org/examples>`_
 
-Liveplotter from Interactive :code:`odrivetool` Instance
+Liveplotter from Interactive :code:`odrivetool-eha` Instance
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-You can also run :code:`start_liveplotter(...)` directly from the interactive odrivetool prompt. 
+You can also run :code:`start_liveplotter(...)` directly from the interactive odrivetool-eha prompt.
 This is useful if you want to issue commands or otherwise keep interacting with the odrive while plotting.
 
 For example you can type the following directly into the interactive prompt:
@@ -391,5 +361,5 @@ For example you can type the following directly into the interactive prompt:
     start_liveplotter(lambda: [odrv0.axis0.encoder.pos_estimate])
     
 Just like the examples above, you can list several parameters to plot separated by comma in the square brackets.
-In general, you can plot any variable that you are able to read like normal in odrivetool.
+In general, you can plot any variable that you are able to read like normal in odrivetool-eha.
 

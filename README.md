@@ -3,10 +3,12 @@
 This fork targets the MKS ODrive MINI single-power-stage board with the v3.6-56V build configuration.
 Download the MINI application, checksums and matching CAN database from the
 [0.5.8 release](https://github.com/ssXue/mks-odrive-mini-firmware/releases/tag/mks-fw-v0.5.8).
-The HEX is accepted by the repository's `odrivetool dfu <file.hex>`. Give the tool the local file so it selects the MINI image.
-Back up the board configuration before upgrading. Install the release's host wheel in a Python environment
-with `python -m pip install ./odrive-0.5.8-*.whl`. On Apple Silicon, install `libusb` with Homebrew first.
-Use these tools to restore an older JSON backup and verify it after reboot.
+Install the [MINI Python tools](tools/README.md) with
+`python -m pip install odrive-eha==0.5.8`. Use `odrivetool-eha` and `import odrive_eha`.
+The legacy `odrive==0.5.1.post0` and `odrivetool` can stay installed in the same
+environment. The original `odrive-0.5.8` wheel on the firmware release uses the legacy name.
+Back up the configuration before upgrading and supply the local MINI HEX to
+`odrivetool-eha dfu <file.hex>`. See the [backup and restore instructions](tools/README.md#use-the-mini-tools).
 See the [release notes](CHANGELOG.md) and the [CAN watchdog and fault snapshot](docs/can-protocol.rst#mini-057-watchdog-and-fault-snapshot).
 
 ### MINI axis1
@@ -21,7 +23,7 @@ heartbeats should use the node ID configured on `axis0`.
 The firmware enables the second encoder at boot when `axis0.controller.config.load_encoder_axis`
 is 1, or when `axis0` uses mirror input mode with `axis_to_mirror` set to 1.
 The mirror source supplies position and velocity, with zero torque feedforward.
-To read a standalone second encoder over Fibre, set the following in `odrivetool`
+To read a standalone second encoder over Fibre, set the following in `odrivetool-eha`
 after configuring its sensor type and pins.
 
 ```python
@@ -41,7 +43,7 @@ This project is all about accurately driving brushless motors, for cheap. The ai
 | master | [![Build Status](https://travis-ci.org/madcowswe/ODrive.png?branch=master)](https://travis-ci.org/madcowswe/ODrive) |
 | devel  | [![Build Status](https://travis-ci.org/madcowswe/ODrive.png?branch=devel)](https://travis-ci.org/madcowswe/ODrive) |
 
-[![pip install odrive (nightly)](https://github.com/madcowswe/ODrive/workflows/pip%20install%20odrive%20(nightly)/badge.svg)](https://github.com/madcowswe/ODrive/actions?query=workflow%3A%22pip+install+odrive+%28nightly%29%22)
+[![MINI Python tools](https://github.com/ssXue/mks-odrive-mini-firmware/actions/workflows/python-tools.yml/badge.svg)](https://github.com/ssXue/mks-odrive-mini-firmware/actions/workflows/python-tools.yml)
 
 Please refer to the [Developer Guide](https://docs.odriverobotics.com/v/latest/developer-guide.html#) to get started with ODrive firmware development.
 

@@ -53,7 +53,7 @@ Flashing the Firmware
 
 A terminal window will open with your native shell.  VSCode is configured to run the command :code:`make flash` in this terminal.
 
-If the flashing worked, you can connect to the board using the :ref:`odrivetool <odrivetool-startup>`.
+If the flashing worked, you can connect to the board using the :ref:`odrivetool-eha <odrivetool-startup>`.
 
 Debugging
 --------------------------------------------------------------------------------

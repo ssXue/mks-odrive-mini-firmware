@@ -28,7 +28,7 @@ The recommended tools for ODrive development are:
  * **ARM GNU Compiler**: For cross-compiling code
  * **ARM GDB**: For debugging the code and stepping through on the device
  * **OpenOCD**: For flashing the ODrive with the STLink/v2 programmer
- * **Python 3**, along with the packages :code:`PyYAML`, :code:`Jinja2` and :code:`jsonschema`: For running the Python tools (:code:`odrivetool`). Also required for compiling firmware.
+ * **Python 3**, along with the packages :code:`PyYAML`, :code:`Jinja2` and :code:`jsonschema`: For running the Python tools (:code:`odrivetool-eha`). Also required for compiling firmware.
 
 See below for specific installation instructions for your OS.
 
@@ -190,7 +190,7 @@ Building and Flashing the Firmware
 
 #. Run :code:`make` in the :code:`Firmware` directory.
 #. Connect the ODrive via USB and power it up.
-#. Flash the firmware using :ref:`odrivetool dfu <firmware-update>`.
+#. Flash the firmware using :ref:`odrivetool-eha dfu <firmware-update>`.
 
 .. _flashing-with-an-stlink: 
 
@@ -206,7 +206,7 @@ Flashing using an STLink/v2
 
 .. note:: If you receive the error `can't find target interface/stlink-v2.cfg` or similar, create and set an environment variable named :code:`OPENOCD_SCRIPTS` to the location of the openocd scripts directory.
 
-If the flashing worked, you can connect to the board using the :ref:`odrivetool <odrivetool-startup>`.
+If the flashing worked, you can connect to the board using the :ref:`odrivetool-eha <odrivetool-startup>`.
 
 Testing
 --------------------------------------------------------------------------------
@@ -390,18 +390,8 @@ Documentation
 Modifying libfibre
 --------------------------------------------------------------------------------
 
-If you need to modify libfibre add :code:`CONFIG_BUILD_LIBFIBRE=true` to your tup.config and rerun :code:`make`. 
-After this you can start :code:`odrivetool` (on your local PC) and it will use the updated libfibre.
-
-To cross-compile libfibre for the Raspberry Pi, run :code:`make libfibre-linux-armhf` or :code:`make libfibre-all`. 
-This will require a docker container. See ;:ref:`fibre-cpp readme <../Firmware/fibre-cpp/README.md>` for details.
-
-.. code:: Bash
-
-  docker run -it -v "$(pwd)":/build -v /tmp/build:/build/build -w /build fibre-compiler configs/linux-armhf.config
-
-If you're satisfied with the changes don't forget to generate binaries for all
-supported systems using :code:`make libfibre-all`.
+Build and reinstall the Python package from the repository root after changing
+the USB client. See the `MINI tools guide <https://github.com/ssXue/mks-odrive-mini-firmware/blob/main/tools/README.md>`_.
 
 Releases
 --------------------------------------------------------------------------------
@@ -454,5 +444,5 @@ When filing a PR please go through this checklist:
  * Also, for each removed/moved/renamed API item use your IDE's search feature to search for occurrences of this name. Update the places you found (this will usually be documentation and test scripts).
  * If you added things to :code:`odrive-interface.yaml` make sure the new things have decent documentation in the YAML file. We don't expect 100% coverage but use good sense of what to document.
  * Make sure your PR doesn't contain spurious changes that unnecessarily add or remove whitespace. These add noise and make the reviewer's lifes harder.
- * If you changed any enums in :code:`odrive-interface.yaml`, make sure you update `enums.py <https://github.com/odriverobotics/ODrive/blob/master/tools/odrive/enums.py>`_ and `ODriveEnums.h <https://github.com/odriverobotics/ODrive/blob/master/Arduino/ODriveArduino/ODriveEnums.h>`_. 
+ * If you changed any enums in :code:`odrive-interface.yaml`, make sure you update `enums.py <https://github.com/ssXue/mks-odrive-mini-firmware/blob/main/tools/odrive_eha/enums.py>`_ and `ODriveEnums.h <https://github.com/odriverobotics/ODrive/blob/master/Arduino/ODriveArduino/ODriveEnums.h>`_.
    The file includes instructions on how to do this. Check the diff to verify that none of the existing enumerators changed their value.

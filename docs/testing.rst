@@ -184,9 +184,9 @@ I used the `NOOBS Lite installer <https://www.raspberrypi.org/downloads/noobs/>`
 
 #. :code:`sudo mkdir /opt/odrivetest && sudo chown $USER /opt/odrivetest`
 
-#. At this point you need the ODrive repository. See next section to sync it from your main PC. We assume now that you navigated to `tools/odrive/tests/`.
+#. At this point you need the ODrive repository. See next section to sync it from your main PC. We assume now that you navigated to `tools/odrive_eha/tests/`.
 
-#. :code:`sudo ../../odrivetool udev-setup`
+#. :code:`sudo "$(command -v odrivetool-eha)" udev-setup`
 
 #. `sudo udevadm trigger`
 
@@ -225,6 +225,6 @@ To run a test:
 
        .. code:: Bash
 
-              cd /opt/odrivetest/tools/odrive/tests/
+              cd /opt/odrivetest/tools/odrive_eha/tests/
               ipython3 --pdb uart_ascii_test.py
 
