@@ -6,7 +6,10 @@ Download the MINI application, checksums and matching CAN database from the
 Install the [MINI Python tools](tools/README.md) with
 `python -m pip install odrive-eha==0.5.8`. Use `odrivetool-eha` and `import odrive_eha`.
 The legacy `odrive==0.5.1.post0` and `odrivetool` can stay installed in the same
-environment. The original `odrive-0.5.8` wheel on the firmware release uses the legacy name.
+environment. For offline installation, choose a wheel for your platform from
+the [0.5.8 tools release](https://github.com/ssXue/mks-odrive-mini-firmware/releases/tag/odrive-eha-v0.5.8).
+The archived `odrive-0.5.8-py3-none-any.whl` on the firmware release replaces the
+legacy tools. If you installed it, follow the [migration instructions](tools/README.md#install-alongside-the-legacy-tools).
 Back up the configuration before upgrading and supply the local MINI HEX to
 `odrivetool-eha dfu <file.hex>`. See the [backup and restore instructions](tools/README.md#use-the-mini-tools).
 See the [release notes](CHANGELOG.md) and the [CAN watchdog and fault snapshot](docs/can-protocol.rst#mini-057-watchdog-and-fault-snapshot).
